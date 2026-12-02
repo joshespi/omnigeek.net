@@ -36,7 +36,7 @@ class TagIndex extends Component
     {
         $posts = $this->selected === []
             ? null
-            : Post::withFeedRelations()
+            : Post::withCardRelations()
                 ->whereHas('tags', fn ($q) => $q->whereIn('slug', $this->selected))
                 ->published()
                 ->latestForFeed()

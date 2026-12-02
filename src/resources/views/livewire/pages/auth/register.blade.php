@@ -76,7 +76,7 @@ new #[Layout('layouts.guest')] class extends Component
 <div>
     <h1 class="page-title mb-4">{{ __('Create an account') }}</h1>
     @unless ($this->invite_valid)
-        <div class="mb-4 text-sm text-red-700 dark:text-red-300">
+        <div class="mb-4 text-sm text-editorial-danger">
             {{ __('This invite link is invalid, expired, or already used. Ask whoever invited you for a fresh link.') }}
         </div>
     @else

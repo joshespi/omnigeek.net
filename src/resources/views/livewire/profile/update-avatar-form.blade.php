@@ -32,8 +32,8 @@ new class extends Component
 
 <section>
     <header>
-        <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">{{ __('Avatar') }}</h2>
-        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ __('A picture shown next to your posts.') }}</p>
+        <h2 class="text-lg font-medium text-editorial-heading">{{ __('Avatar') }}</h2>
+        <p class="mt-1 text-sm text-editorial-body">{{ __('A picture shown next to your posts.') }}</p>
     </header>
 
     <form wire:submit="updateAvatar" class="mt-6 space-y-6">
@@ -43,7 +43,7 @@ new class extends Component
             @elseif (auth()->user()->avatar_url)
                 <img src="{{ auth()->user()->avatar_url }}" class="h-16 w-16 rounded-full object-cover" alt="" />
             @else
-                <div class="h-16 w-16 rounded-full bg-brand-600 text-white flex items-center justify-center font-semibold">
+                <div class="h-16 w-16 rounded-full bg-editorial-accent-strong text-white flex items-center justify-center font-semibold">
                     {{ auth()->user()->initials() }}
                 </div>
             @endif
@@ -57,7 +57,7 @@ new class extends Component
 
             @if (auth()->user()->avatar_path)
                 <button type="button" wire:click="removeAvatar"
-                    class="min-h-11 text-sm text-editorial-muted hover:text-red-700 dark:hover:text-red-300">{{ __('Remove') }}</button>
+                    class="min-h-11 text-sm text-editorial-muted hover:text-editorial-danger">{{ __('Remove') }}</button>
             @endif
 
             <x-action-message class="me-3" on="avatar-updated">{{ __('Saved.') }}</x-action-message>

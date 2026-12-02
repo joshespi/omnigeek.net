@@ -5,7 +5,6 @@ namespace App\Livewire;
 use App\Enums\Feed;
 use App\Livewire\Concerns\HandlesPostModeration;
 use App\Models\Post;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -54,7 +53,7 @@ class ShowPost extends Component
         $posts = $this->post->series
             ->postsInOrder()
             ->published()
-            ->get(['id', 'title', 'body', 'series_part', 'published_at', 'created_at']);
+            ->get(['id', 'title', 'excerpt', 'series_part', 'published_at', 'created_at']);
 
         $index = $posts->search(fn (Post $p) => $p->id === $this->post->id);
 
@@ -80,22 +79,14 @@ class ShowPost extends Component
 
     protected function relatedPosts(): Collection
     {
-        $categories = $this->post->categories->modelKeys();
-        $tags = $this->post->tags->modelKeys();
-
-        if (! $this->post->isIndexable() || (! $categories && ! $tags)) {
+        if (! $this->post->isIndexable() || ($this->post->categories->isEmpty() && $this->post->tags->isEmpty())) {
             return new Collection;
         }
 
-        return Post::with('user', 'categories', 'media')
-            ->withCount('edits')
+        return Post::withCardRelations()
             ->indexable()
-            ->whereKeyNot($this->post->getKey())
-            ->where(fn (Builder $query) => $query
-                ->whereHas('categories', fn (Builder $query) => $query->whereKey($categories))
-                ->orWhereHas('tags', fn (Builder $query) => $query->whereKey($tags)))
+            ->relatedTo($this->post)
             ->latestForFeed()
-            ->latest('id')
             ->limit(3)
             ->get();
     }
@@ -120,6 +111,7 @@ class ShowPost extends Component
         $image = $this->post->nsfw ? null : $this->post->media->firstWhere('type', 'image')?->url();
 
         return view('livewire.show-post', [
+            'canEdit' => $this->post->canEdit(auth()->user()),
             'series' => $this->seriesContext(),
             'related' => $this->relatedPosts(),
             'image' => $image,

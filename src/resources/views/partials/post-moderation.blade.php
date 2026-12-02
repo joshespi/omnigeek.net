@@ -10,6 +10,6 @@
         @endif
         <button type="button" wire:click="deletePost({{ $post->id }})"
             wire:confirm="Delete this post?"
-            class="min-h-11 text-red-700 hover:underline dark:text-red-300">Delete</button>
+            class="min-h-11 text-editorial-danger hover:underline">Delete</button>
     </div>
 @endif

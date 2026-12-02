@@ -1,6 +1,6 @@
 <x-app-layout og-title="Series" og-description="Multi-part reads on {{ config('app.name') }}, in order from the first part.">
     <div class="site-container py-10">
-        <h1 class="page-title mb-6">Series</h1>
+        <x-page-header title="Series" class="mb-6" />
 
         <div class="editorial-grid">
             @forelse ($allSeries as $series)

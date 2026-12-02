@@ -58,11 +58,11 @@ new class extends Component
 
 <section>
     <header>
-        <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
+        <h2 class="text-lg font-medium text-editorial-heading">
             {{ __('Profile Information') }}
         </h2>
 
-        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+        <p class="mt-1 text-sm text-editorial-body">
             {{ __("Update your account's profile information and email address.") }}
         </p>
     </header>
@@ -81,16 +81,16 @@ new class extends Component
 
             @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! auth()->user()->hasVerifiedEmail())
                 <div>
-                    <p class="text-sm mt-2 text-gray-800 dark:text-gray-200">
+                    <p class="text-sm mt-2 text-editorial-heading">
                         {{ __('Your email address is unverified.') }}
 
-                        <button wire:click.prevent="sendVerification" class="underline text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500">
+                        <button wire:click.prevent="sendVerification" class="underline text-sm text-editorial-body hover:text-editorial-heading rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-editorial-accent">
                             {{ __('Click here to re-send the verification email.') }}
                         </button>
                     </p>
 
                     @if (session('status') === 'verification-link-sent')
-                        <p class="mt-2 font-medium text-sm text-green-600">
+                        <p class="mt-2 font-medium text-sm text-editorial-success">
                             {{ __('A new verification link has been sent to your email address.') }}
                         </p>
                     @endif
@@ -101,7 +101,7 @@ new class extends Component
         <div>
             <x-input-label for="bio" :value="__('Bio')" />
             <textarea wire:model="bio" id="bio" rows="3" maxlength="500"
-                class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm"></textarea>
+                class="mt-1 block w-full site-field shadow-sm"></textarea>
             <x-input-error class="mt-2" :messages="$errors->get('bio')" />
         </div>
 

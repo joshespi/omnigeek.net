@@ -15,7 +15,7 @@
                 #{{ $tag->name }} <span class="opacity-60">{{ $tag->posts_count }}</span>
             </button>
         @empty
-            <p class="text-gray-500">No tags yet.</p>
+            <p class="text-editorial-muted">No tags yet.</p>
         @endforelse
     </div>
 

@@ -1,6 +1,6 @@
 <x-app-layout og-title="Categories">
     <div class="site-container py-10">
-        <h1 class="page-title mb-6">Categories</h1>
+        <x-page-header title="Categories" class="mb-6" />
 
         <div class="editorial-grid">
             @forelse ($categories as $category)

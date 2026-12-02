@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesNavigationData;
 use App\Support\ImageProcessor;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Storage;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use FlushesNavigationData, HasFactory, Notifiable;
 
     protected static function booted(): void
     {
@@ -34,6 +35,12 @@ class User extends Authenticatable
                 Storage::disk('public')->delete($user->avatar_path);
             }
         });
+    }
+
+    // Only the name and avatar show in the nav; skip flushing on logins (remember token).
+    protected function changesNavigation(): bool
+    {
+        return $this->wasChanged(['name', 'avatar_path']);
     }
 
     /**

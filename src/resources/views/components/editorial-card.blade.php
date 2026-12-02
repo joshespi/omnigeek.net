@@ -1,9 +1,9 @@
-@props(['post', 'featured' => false, 'numbered' => false, 'heading' => 'h3', 'editable' => true])
+@props(['post', 'featured' => false, 'numbered' => false, 'heading' => 'h3'])
 
 @php
     $url = route('posts.show', $post);
     $hasCover = $post->media->isNotEmpty() || $post->youtube_id;
-    $body = $post->plainBody();
+    $body = $post->cardText();
     $titleLimit = 92;
     $excerptLimit = $featured ? 235 : 150;
     if (! $hasCover && ! $post->title && mb_strwidth($body) > $titleLimit) {
@@ -19,9 +19,9 @@
     }
 @endphp
 
-<article {{ $attributes->class(['editorial-card', 'editorial-card--featured' => $featured && $hasCover]) }}>
+<article {{ $attributes->class(['editorial-card', 'editorial-card--featured' => $featured && $hasCover, 'col-span-full' => $featured]) }}>
     @if ($post->media->isNotEmpty())
-        @include('partials.post-gallery', ['items' => $post->media, 'post' => $post, 'cover' => true, 'priority' => $featured])
+        @include('partials.post-cover', ['items' => $post->media, 'post' => $post, 'priority' => $featured])
     @elseif ($post->youtube_id)
         @include('partials.post-youtube', ['post' => $post, 'cover' => true, 'priority' => $featured])
     @endif
@@ -46,9 +46,5 @@
             <p @class(['leading-relaxed text-editorial-body [overflow-wrap:anywhere]', 'line-clamp-3 text-sm' => $hasCover])>{{ $excerpt }}</p>
         @endif
         <x-post-byline :post="$post" :class="$featured ? '' : 'mt-auto'" />
-
-        @if ($editable && $post->canEdit(auth()->user()))
-            <livewire:post-editor :post="$post" :key="'editor-'.$post->id" />
-        @endif
     </div>
 </article>

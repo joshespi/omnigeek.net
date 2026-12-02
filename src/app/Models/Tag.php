@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesNavigationData;
 use App\Models\Concerns\HasSlug;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -10,7 +11,7 @@ use Illuminate\Support\Str;
 
 class Tag extends Model
 {
-    use HasSlug;
+    use FlushesNavigationData, HasSlug;
 
     protected $fillable = ['name', 'slug'];
 

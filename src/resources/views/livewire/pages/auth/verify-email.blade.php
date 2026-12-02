@@ -42,7 +42,7 @@ new #[Layout('layouts.guest')] class extends Component
     </div>
 
     @if (session('status') == 'verification-link-sent')
-        <div role="status" class="mb-4 text-sm font-medium text-green-700 dark:text-green-300">
+        <div role="status" class="mb-4 text-sm font-medium text-editorial-success">
             {{ __('A new verification link has been sent to the email address you provided during registration.') }}
         </div>
     @endif

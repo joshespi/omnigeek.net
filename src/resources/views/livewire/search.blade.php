@@ -1,10 +1,10 @@
 <div class="site-container py-10">
     <div class="mb-6 max-w-xl">
-        <h1 class="page-title mb-5">Search</h1>
+        <x-page-header title="Search" class="mb-5" />
         <label for="post-search" class="sr-only">Search posts</label>
-        <input id="post-search" type="search" wire:model.live.debounce.300ms="query"
+        <x-text-input id="post-search" type="search" wire:model.live.debounce.300ms="query"
             placeholder="Search by title, text, or author"
-            class="w-full rounded-lg border-editorial-border bg-editorial-surface px-4 py-3 text-editorial-heading placeholder:text-editorial-muted focus:border-editorial-accent focus:ring-editorial-accent"
+            class="w-full px-4 py-3"
             autofocus />
     </div>
 

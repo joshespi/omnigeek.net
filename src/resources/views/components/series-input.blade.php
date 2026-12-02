@@ -10,7 +10,7 @@
     <div class="flex-1">
         <input type="text" wire:model="form.series" list="{{ $datalistId }}"
             placeholder="{{ $placeholder }}"
-            class="w-full border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 rounded-md focus:border-brand-500 focus:ring-brand-500 text-sm" />
+            class="w-full site-field" />
         @if ($hints->isNotEmpty())
             <datalist id="{{ $datalistId }}">
                 @foreach ($hints as $hint)
@@ -22,7 +22,7 @@
     </div>
     <div class="sm:w-28">
         <input type="number" min="1" max="999" wire:model="form.seriesPart" placeholder="Part #"
-            class="w-full border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 rounded-md focus:border-brand-500 focus:ring-brand-500 text-sm" />
+            class="w-full site-field" />
         <x-input-error :messages="$errors->get('form.seriesPart')" class="mt-1" />
     </div>
 </div>

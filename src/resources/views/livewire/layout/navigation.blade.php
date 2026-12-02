@@ -1,9 +1,7 @@
 <?php
 
 use App\Livewire\Actions\Logout;
-use App\Models\Tag;
-use App\Models\User;
-use Livewire\Attributes\Computed;
+use App\Support\NavigationData;
 use Livewire\Volt\Component;
 
 new class extends Component
@@ -16,18 +14,6 @@ new class extends Component
         $logout();
 
         $this->redirect('/', navigate: true);
-    }
-
-    #[Computed]
-    public function geeks()
-    {
-        return User::has('posts')->orderBy('name')->get(['id', 'name', 'avatar_path']);
-    }
-
-    #[Computed]
-    public function tags()
-    {
-        return Tag::withCount('posts')->has('posts')->orderByDesc('posts_count')->limit(10)->get(['slug', 'name']);
     }
 }; ?>
 
@@ -48,7 +34,7 @@ new class extends Component
 
                 <x-nav-dropdown label="Categories" routePrefix="categories">
                     <x-nav-link :href="route('categories.index')" :active="request()->routeIs('categories.index')" wire:navigate>All categories</x-nav-link>
-                    @foreach (\App\Models\Category::forNavigation() as $category)
+                    @foreach (NavigationData::categories() as $category)
                         <x-nav-link :href="route('categories.show', $category->slug)" wire:navigate>
                             {{ $category->name }}
                         </x-nav-link>
@@ -57,7 +43,7 @@ new class extends Component
                 </x-nav-dropdown>
 
                 <x-nav-dropdown label="Geeks" routePrefix="geeks">
-                    @forelse ($this->geeks as $geek)
+                    @forelse (NavigationData::geeks() as $geek)
                         <x-nav-link :href="route('geeks.show', $geek)" wire:navigate>
                             <x-avatar :user="$geek" size="sm" />
                             {{ $geek->name }}
@@ -72,7 +58,7 @@ new class extends Component
 
                 <x-nav-dropdown label="Tags" routePrefix="tags">
                     <x-nav-link :href="route('tags.index')" :active="request()->routeIs('tags.index')" wire:navigate>Browse &amp; filter tags</x-nav-link>
-                    @foreach ($this->tags as $tag)
+                    @foreach (NavigationData::tags() as $tag)
                         <x-nav-link :href="route('tags.show', $tag->slug)" wire:navigate>
                             #{{ $tag->name }}
                         </x-nav-link>

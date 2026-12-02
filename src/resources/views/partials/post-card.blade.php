@@ -1,6 +1,6 @@
 @props(['post'])
 
-<article class="rounded-xl border border-editorial-border bg-editorial-surface p-5">
+<article class="editorial-panel p-5">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
             <x-avatar :user="$post->user" size="md" />
@@ -30,13 +30,7 @@
     @endif
 
     <x-post-categories :post="$post" class="mt-3" />
-    @if ($post->tags->isNotEmpty())
-        <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-            @foreach ($post->tags as $tag)
-                <a href="{{ route('tags.show', $tag) }}" wire:navigate class="text-sm text-editorial-accent hover:underline">#{{ $tag->name }}</a>
-            @endforeach
-        </div>
-    @endif
+    <x-post-tags :post="$post" class="mt-2" />
 
     <a href="{{ route('posts.show', $post) }}" wire:navigate class="mt-3 inline-block text-sm text-editorial-accent hover:underline">Open post</a>
 

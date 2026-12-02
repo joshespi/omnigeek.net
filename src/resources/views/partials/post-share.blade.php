@@ -41,7 +41,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 010 5.656l-3 3a4 4 0 11-5.656-5.656l1.5-1.5M10.172 13.828a4 4 0 010-5.656l3-3a4 4 0 115.656 5.656l-1.5 1.5"/>
             </svg>
             <span x-show="! copied">Copy link to share elsewhere</span>
-            <span x-show="copied" x-cloak class="text-green-600 dark:text-green-400">Copied!</span>
+            <span x-show="copied" x-cloak class="text-editorial-success">Copied!</span>
         </button>
 
         {{-- Native share (mobile / supported browsers) --}}

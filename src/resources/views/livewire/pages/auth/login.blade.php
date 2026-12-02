@@ -40,7 +40,7 @@ new #[Layout('layouts.guest')] class extends Component
 
         <div class="block mt-4">
             <label for="remember" class="inline-flex items-center">
-                <input wire:model="form.remember" id="remember" type="checkbox" class="rounded border-gray-300 text-brand-600 shadow-sm focus:ring-brand-500" name="remember">
+                <input wire:model="form.remember" id="remember" type="checkbox" class="rounded border-editorial-border text-editorial-accent shadow-sm focus:ring-editorial-accent" name="remember">
                 <span class="ms-2 text-sm text-editorial-body">{{ __('Remember me') }}</span>
             </label>
         </div>

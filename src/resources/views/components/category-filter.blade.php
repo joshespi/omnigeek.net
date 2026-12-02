@@ -6,7 +6,7 @@
     x-on:scroll.passive="updateFade()" x-on:resize.window="updateFade()">
     <a href="{{ route('home') }}" wire:navigate @if ($active === null) aria-current="page" @endif
         class="category-chip">All posts</a>
-    @foreach (\App\Models\Category::forNavigation() as $category)
+    @foreach (\App\Support\NavigationData::categories() as $category)
         <a href="{{ route('categories.show', $category) }}" wire:navigate
             @if ($active === $category->slug) aria-current="page" @endif class="category-chip">
             {{ $category->name }}

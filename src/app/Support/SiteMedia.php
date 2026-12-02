@@ -26,20 +26,21 @@ class SiteMedia
         // compressTo() overwrites $path in place (Storage::put), so a failed encode
         // never touches the existing file — no upfront delete needed here.
         ImageProcessor::compressTo($file, $path, $maxWidth);
-        Cache::forget(self::cacheKey($path));
+        Cache::memo()->forget(self::cacheKey($path));
     }
 
     public static function delete(string $path): void
     {
         Storage::disk('public')->delete($path);
-        Cache::forget(self::cacheKey($path));
+        Cache::memo()->forget(self::cacheKey($path));
     }
 
     // These paths only change when an admin re-uploads via AdminMedia, but the
-    // URL is read on every page (logo, OG image) — cache the stat check.
+    // URL is read on every page (logo, OG image) — cache the stat check, memoized
+    // per request since the logo renders in both the nav and the footer.
     protected static function urlOrNull(string $path): ?string
     {
-        return Cache::rememberForever(self::cacheKey($path), function () use ($path) {
+        return Cache::memo()->rememberForever(self::cacheKey($path), function () use ($path) {
             $disk = Storage::disk('public');
 
             if (! $disk->exists($path)) {

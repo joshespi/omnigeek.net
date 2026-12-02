@@ -1,33 +1,12 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+@import '../../public/theme-vars.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-    /* Palette is mirrored in public/offline.html and errors/minimal.blade.php; keep them in sync. */
-    :root {
-        color-scheme: light;
-        --editorial-canvas: #f7f8fb;
-        --editorial-surface: #ffffff;
-        --editorial-elevated: #eef0f5;
-        --editorial-accent: #6247d5;
-        --editorial-heading: #171b26;
-        --editorial-body: #414958;
-        --editorial-muted: #6e7788;
-        --editorial-border: #e1e5ed;
-    }
-
-    :root.dark {
-        color-scheme: dark;
-        --editorial-canvas: #11151d;
-        --editorial-surface: #1c222d;
-        --editorial-elevated: #252b36;
-        --editorial-accent: #a99aff;
-        --editorial-heading: #f3f5fa;
-        --editorial-body: #c0c6d2;
-        --editorial-muted: #929bab;
-        --editorial-border: #313541;
-    }
-
     :focus-visible {
         outline: 2px solid var(--editorial-accent);
         outline-offset: 3px;
@@ -44,7 +23,12 @@
     }
 
     .site-primary-action {
-        @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700;
+        @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-editorial-accent-strong px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-editorial-accent-strong-hover;
+    }
+
+    /* Inputs and textareas inside forms (x-text-input is the larger standalone field). */
+    .site-field {
+        @apply rounded-md border-editorial-border bg-editorial-surface text-sm text-editorial-heading focus:border-editorial-accent focus:ring-editorial-accent;
     }
 
     .site-control {
@@ -88,7 +72,7 @@
     }
 
     .edit-log {
-        @apply rounded-xl border border-editorial-border bg-editorial-surface px-5 py-3 text-sm text-editorial-body;
+        @apply editorial-panel px-5 py-3 text-sm text-editorial-body;
     }
 
     .edit-log summary {
@@ -111,8 +95,12 @@
         @apply grid gap-5 sm:grid-cols-2 lg:grid-cols-3;
     }
 
+    .editorial-panel {
+        @apply rounded-xl border border-editorial-border bg-editorial-surface;
+    }
+
     .editorial-card {
-        @apply flex min-w-0 flex-col rounded-xl border border-editorial-border bg-editorial-surface transition-colors hover:border-editorial-accent;
+        @apply editorial-panel flex min-w-0 flex-col transition-colors hover:border-editorial-accent;
     }
 
     .editorial-cover {
@@ -128,7 +116,7 @@
     }
 
     .editorial-empty {
-        @apply col-span-full rounded-xl border border-editorial-border bg-editorial-surface p-6 text-editorial-muted;
+        @apply editorial-panel col-span-full p-6 text-editorial-muted;
     }
 
     .article-prose {

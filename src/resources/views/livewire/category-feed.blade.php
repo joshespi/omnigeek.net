@@ -1,8 +1,7 @@
 <div class="site-container py-10">
-    <header class="mb-6">
-        <h1 class="page-title">{{ $category->name }}</h1>
-        <p class="mt-2 text-sm text-editorial-muted">{{ $posts->total() }} {{ Str::plural('post', $posts->total()) }}</p>
-    </header>
+    <x-page-header :title="$category->name" class="mb-6">
+        <x-slot:meta>{{ $posts->total() }} {{ Str::plural('post', $posts->total()) }}</x-slot:meta>
+    </x-page-header>
 
     <x-category-filter :active="$category->slug" />
     <x-posts-feed :posts="$posts" empty="No posts in this category yet." />

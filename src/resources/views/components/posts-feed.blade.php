@@ -1,21 +1,21 @@
-@props(['posts', 'empty' => 'No posts yet.', 'deletable' => false, 'numbered' => false, 'skipFirst' => false, 'heading' => 'h2'])
+@props(['posts', 'empty' => 'No posts yet.', 'numbered' => false, 'featureFirst' => false, 'label' => null, 'heading' => 'h2'])
 
 <div>
-    <div @class(['space-y-4' => $deletable, 'editorial-grid' => ! $deletable])>
-        @forelse (($skipFirst ? $posts->getCollection()->skip(1) : $posts) as $post)
-            @if ($deletable)
-                <div wire:key="post-{{ $post->id }}">
-                    @include('partials.post-card', ['post' => $post])
-                </div>
-            @else
-                <x-editorial-card :post="$post" :numbered="$numbered" :heading="$heading" wire:key="post-{{ $post->id }}" />
-            @endif
-        @empty
-            @unless ($skipFirst)
+    <section @if ($label) aria-labelledby="posts-feed-label" @endif>
+        @if ($label)
+            <h2 id="posts-feed-label" class="section-title mb-4">{{ $label }}</h2>
+        @endif
+        <div class="editorial-grid">
+            @forelse ($posts as $post)
+                {{-- The first post of page one spans the grid as the featured card. --}}
+                <x-editorial-card :post="$post" :numbered="$numbered" :heading="$heading"
+                    :featured="$featureFirst && $loop->first && $posts->onFirstPage()"
+                    wire:key="post-{{ $post->id }}" />
+            @empty
                 <p class="editorial-empty">{{ $empty }}</p>
-            @endunless
-        @endforelse
-    </div>
+            @endforelse
+        </div>
+    </section>
 
     @if ($posts->hasPages())
         <div class="mt-8">{{ $posts->onEachSide(1)->links('partials.editorial-pagination') }}</div>

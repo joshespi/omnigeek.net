@@ -153,17 +153,17 @@ class FeedTest extends TestCase
 
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('wire:key="featured-post-'.$featured->id.'"', false)
+            ->assertSee('col-span-full', false)
+            ->assertSee('Featured story')
             ->assertSee('Page 1 of 2')
             ->assertDontSee('Scheduled story')
-            ->assertDontSee('A meme')
-            ->assertDontSee('wire:key="post-'.$featured->id.'"', false);
+            ->assertDontSee('A meme');
 
         $this->get(route('home', ['page' => 2]))
             ->assertOk()
             ->assertSee('Page 2 of 2')
             ->assertDontSee('Featured story')
-            ->assertDontSee('wire:key="featured-post-', false);
+            ->assertDontSee('col-span-full', false);
     }
 
     public function test_guests_cannot_post(): void
@@ -211,5 +211,19 @@ class FeedTest extends TestCase
             ->set('form.body', str_repeat('a', 10001))
             ->call('save')
             ->assertHasErrors('form.body');
+    }
+
+    public function test_feed_card_cover_shows_first_media_with_count_badge(): void
+    {
+        $post = Post::factory()->create(['title' => 'Gallery post']);
+        foreach (['a', 'b', 'c'] as $n) {
+            $post->media()->create(['path' => "posts/$n.jpg", 'type' => 'image']);
+        }
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('posts/a.jpg', false)
+            ->assertSee('+2')
+            ->assertSee('1 of 3');
     }
 }

@@ -3,11 +3,11 @@
     <p class="mb-6 text-editorial-body">Get an email when new posts go up. Pick filters to narrow it down, or leave them empty for everything.</p>
 
     @if ($done)
-        <div class="rounded-xl border border-editorial-border bg-editorial-surface p-6 text-center">
-            <p class="text-gray-800 dark:text-gray-200">Almost there. Check your inbox for a confirmation link.</p>
+        <div class="editorial-panel p-6 text-center">
+            <p class="text-editorial-heading">Almost there. Check your inbox for a confirmation link.</p>
         </div>
     @else
-        <form wire:submit="save" class="rounded-xl border border-editorial-border bg-editorial-surface p-6 space-y-5">
+        <form wire:submit="save" class="editorial-panel p-6 space-y-5">
             <div>
                 <x-input-label for="email" :value="__('Email')" />
                 <x-text-input wire:model="email" id="email" type="email" class="mt-1 block w-full" placeholder="you@example.com" />
@@ -52,8 +52,8 @@
                     @foreach ($frequencyOptions as $value => $label)
                         <label class="flex items-center gap-2 cursor-pointer">
                             <input type="radio" wire:model="frequency" value="{{ $value }}"
-                                class="text-brand-600 focus:ring-brand-500" />
-                            <span class="text-gray-700 dark:text-gray-300">{{ $label }}</span>
+                                class="text-editorial-accent focus:ring-editorial-accent" />
+                            <span class="text-editorial-body">{{ $label }}</span>
                         </label>
                     @endforeach
                 </div>

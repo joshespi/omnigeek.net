@@ -46,7 +46,6 @@
             @include('partials.post-moderation', ['post' => $post, 'movable' => true])
         </header>
 
-        @php($canEdit = $post->canEdit(auth()->user()))
         @if ($canEdit || $post->media->isNotEmpty() || $post->youtube_id)
             <div class="mt-7 space-y-4">
                 @if ($canEdit)
@@ -113,7 +112,7 @@
             <h2 id="related-posts" class="section-title mb-5">Related posts</h2>
             <div class="editorial-grid">
                 @foreach ($related as $relatedPost)
-                    <x-editorial-card :post="$relatedPost" :editable="false" wire:key="related-{{ $relatedPost->id }}" />
+                    <x-editorial-card :post="$relatedPost" wire:key="related-{{ $relatedPost->id }}" />
                 @endforeach
             </div>
         </section>

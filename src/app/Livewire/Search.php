@@ -33,7 +33,7 @@ class Search extends Component
         // point running a query (or showing "no results") for a length that's
         // structurally guaranteed to be empty there.
         $posts = strlen(trim($this->query)) >= 3
-            ? Post::withFeedRelations()->search($this->query)->published()->latestForFeed()->paginate(15)
+            ? Post::withCardRelations()->search($this->query)->published()->latestForFeed()->paginate(15)
             : null;
 
         // Search results are per-query duplicate/thin content — keep them out of the index.

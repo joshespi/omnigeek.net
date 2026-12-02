@@ -24,7 +24,7 @@ class SeriesFeed extends Component
         $intro = $this->series->excerpt(160);
 
         $posts = $this->series->postsInOrder()
-            ->withFeedRelations()
+            ->withCardRelations()
             ->published()
             ->paginate(15);
 

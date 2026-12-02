@@ -1,0 +1,5 @@
+/* Layout for the self-contained status pages: public/offline.html and errors/minimal.blade.php. */
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, sans-serif; background: var(--editorial-canvas); color: var(--editorial-heading); text-align: center; }
+main { padding: 1.5rem; }
+p { color: var(--editorial-body); }
+a { color: var(--editorial-accent); }

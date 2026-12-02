@@ -22,7 +22,7 @@ class TagFeed extends Component
     public function render()
     {
         return view('livewire.tag-feed', [
-            'posts' => $this->tag->posts()->withFeedRelations()->published()->latestForFeed()->paginate(15),
+            'posts' => $this->tag->posts()->withCardRelations()->published()->latestForFeed()->paginate(15),
         ])->layout('layouts.app', [
             'ogTitle' => '#'.$this->tag->name,
             'ogDescription' => 'Posts tagged #'.$this->tag->name.' on '.config('app.name').'.',

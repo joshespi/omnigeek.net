@@ -5,6 +5,7 @@ namespace App\Observers;
 use App\Http\Controllers\FeedController;
 use App\Http\Controllers\SitemapController;
 use App\Models\Post;
+use App\Support\NavigationData;
 use Illuminate\Support\Facades\Cache;
 
 class PostObserver
@@ -25,5 +26,6 @@ class PostObserver
     {
         Cache::forget(SitemapController::CACHE_KEY);
         Cache::forget(FeedController::CACHE_KEY);
+        NavigationData::flush();
     }
 }

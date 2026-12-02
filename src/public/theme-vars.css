@@ -1,0 +1,34 @@
+/* Single source of truth for the editorial palette.
+   Imported by resources/css/app.css and linked directly by public/offline.html and
+   resources/views/errors/minimal.blade.php (which cannot depend on the Vite build). */
+:root {
+    color-scheme: light;
+    --editorial-canvas: #f7f8fb;
+    --editorial-surface: #ffffff;
+    --editorial-elevated: #eef0f5;
+    --editorial-accent: #6247d5;
+    --editorial-accent-strong: #6247d5;
+    --editorial-accent-strong-hover: #5138b7;
+    --editorial-danger: #b91c1c;
+    --editorial-success: #15803d;
+    --editorial-heading: #171b26;
+    --editorial-body: #414958;
+    --editorial-muted: #6e7788;
+    --editorial-border: #e1e5ed;
+}
+
+:root.dark {
+    color-scheme: dark;
+    --editorial-canvas: #11151d;
+    --editorial-surface: #1c222d;
+    --editorial-elevated: #252b36;
+    --editorial-accent: #a99aff;
+    --editorial-accent-strong: #6247d5;
+    --editorial-accent-strong-hover: #7155e8;
+    --editorial-danger: #fca5a5;
+    --editorial-success: #86efac;
+    --editorial-heading: #f3f5fa;
+    --editorial-body: #c0c6d2;
+    --editorial-muted: #929bab;
+    --editorial-border: #313541;
+}

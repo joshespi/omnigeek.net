@@ -7,19 +7,10 @@
 
     <x-category-filter />
 
-    @if ($featured)
-        <x-editorial-card :post="$featured" featured heading="h2" wire:key="featured-post-{{ $featured->id }}" />
-    @endif
-
-    @if (! $featured || $posts->count() > 1 || $posts->hasPages())
-        <section aria-labelledby="latest-posts" class="mt-9">
-            <h2 id="latest-posts" class="section-title mb-4">Latest posts</h2>
-            <x-posts-feed :posts="$posts" :skip-first="$featured !== null" heading="h3" />
-        </section>
-    @endif
+    <x-posts-feed :posts="$posts" feature-first label="Latest posts" heading="h3" />
 
     @if ($posts->onFirstPage())
-        <section aria-labelledby="discord-community" class="mx-auto mt-12 grid max-w-4xl items-center gap-5 rounded-xl border border-editorial-border bg-editorial-surface p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,350px)] md:gap-6">
+        <section aria-labelledby="discord-community" class="mx-auto mt-12 grid max-w-4xl items-center gap-5 editorial-panel p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,350px)] md:gap-6">
             <div>
                 <h2 id="discord-community" class="section-title">OmniGeek on Discord</h2>
                 <p class="mt-3 max-w-md leading-relaxed text-editorial-body">

@@ -14,8 +14,8 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Inter', ...defaultTheme.fontFamily.sans],
-                display: ['Space Grotesk', ...defaultTheme.fontFamily.sans],
+                sans: ['Inter Variable', ...defaultTheme.fontFamily.sans],
+                display: ['Space Grotesk Variable', ...defaultTheme.fontFamily.sans],
             },
             colors: {
                 editorial: {
@@ -27,18 +27,10 @@ export default {
                     body: 'var(--editorial-body)',
                     muted: 'var(--editorial-muted)',
                     border: 'var(--editorial-border)',
-                },
-                brand: {
-                    50: '#f5f2ff',
-                    100: '#ebe5ff',
-                    200: '#ddd4ff',
-                    300: '#c6baff',
-                    400: '#a99aff',
-                    500: '#7155e8',
-                    600: '#6247d5',
-                    700: '#5138b7',
-                    800: '#412d94',
-                    900: '#342676',
+                    'accent-strong': 'var(--editorial-accent-strong)',
+                    'accent-strong-hover': 'var(--editorial-accent-strong-hover)',
+                    danger: 'var(--editorial-danger)',
+                    success: 'var(--editorial-success)',
                 },
             },
         },

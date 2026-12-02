@@ -13,11 +13,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 #[ObservedBy(PostObserver::class)]
 class Post extends Model
 {
     use HasFactory;
+
+    public const EXCERPT_LENGTH = 600;
 
     protected $fillable = ['user_id', 'title', 'body', 'youtube_id', 'published_at', 'feed', 'nsfw', 'series_id', 'series_part'];
 
@@ -44,6 +47,12 @@ class Post extends Model
         // form) so a direct update — e.g. moveToOtherFeed() flipping the feed — can't
         // leave inconsistent state. NSFW is meme-only; series are main-feed-only.
         static::saving(function (Post $post) {
+            // Only on a body change: a post loaded without `body`/`excerpt` (partial select)
+            // must not have its stored excerpt blanked when saved.
+            if ($post->isDirty('body')) {
+                $post->excerpt = self::excerptFor($post->body);
+            }
+
             if ($post->feed === Feed::Memes) {
                 $post->series_id = null;
                 $post->series_part = null;
@@ -103,6 +112,23 @@ class Post extends Model
         return $query->with('user', 'categories', 'tags', 'media', 'series')->withCount('edits');
     }
 
+    public function scopeWithCardRelations(Builder $query): Builder
+    {
+        return $query->with('user', 'categories', 'media')->withCount('edits');
+    }
+
+    /**
+     * Posts sharing a category or tag with $post, matched through one UNION subquery
+     * (not two OR'd EXISTS subqueries) so the post page stays a single round trip.
+     */
+    public function scopeRelatedTo(Builder $query, Post $post): Builder
+    {
+        $categories = DB::table('category_post')->whereIn('category_id', $post->categories->modelKeys())->select('post_id');
+        $tags = DB::table('post_tag')->whereIn('tag_id', $post->tags->modelKeys())->select('post_id');
+
+        return $query->whereIn($this->qualifyColumn('id'), $categories->union($tags))->whereKeyNot($post->getKey());
+    }
+
     public function scopePublished(Builder $query): Builder
     {
         return $query->where(function (Builder $q) {
@@ -131,7 +157,7 @@ class Post extends Model
     // Shared feed ordering: scheduled posts sort by publish date, others by creation.
     public function scopeLatestForFeed(Builder $query): Builder
     {
-        return $query->orderByRaw('COALESCE(published_at, created_at) DESC');
+        return $query->orderByRaw('COALESCE(published_at, created_at) DESC')->latest('id');
     }
 
     public function displayDate(): \Illuminate\Support\Carbon
@@ -246,18 +272,53 @@ class Post extends Model
             return $this->plainBodyCache[1];
         }
 
-        // Swap images for their alt text first, so an image-only body still has words.
-        $html = preg_replace('/<img\b[^>]*\balt="([^"]*)"[^>]*>/i', ' $1 ', Markdown::render($this->body));
-        $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5)));
+        $text = self::plainText($this->body);
 
         $this->plainBodyCache = [$this->body, $text];
 
         return $text;
     }
 
+    public static function plainText(?string $body): string
+    {
+        if (! $body) {
+            return '';
+        }
+
+        // Swap images for their alt text first, so an image-only body still has words.
+        $html = preg_replace('/<img\b[^>]*\balt="([^"]*)"[^>]*>/i', ' $1 ', Markdown::render($body));
+
+        return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5)));
+    }
+
+    // Stored in `excerpt`; long enough for a card's title split plus its excerpt.
+    public static function excerptFor(?string $body): string
+    {
+        return str(self::plainText($body))->limit(self::EXCERPT_LENGTH, '')->toString();
+    }
+
+    // Plain text for cards and previews: the stored excerpt, else a fresh parse (an
+    // unsaved post, or one saved before the column existed).
+    public function cardText(): string
+    {
+        return $this->excerpt ?? $this->plainBody();
+    }
+
     public function displayTitle(): string
     {
         return $this->title ?: 'A post by '.$this->user->name;
+    }
+
+    /**
+     * Alt text per media item: its caption, else a description of the post (numbered when
+     * there are several). Computed once per gallery and passed to x-media-viewer.
+     */
+    public static function mediaAlts(\Illuminate\Support\Collection $items, ?Post $post): \Illuminate\Support\Collection
+    {
+        $base = $post?->preview(80) ?? 'Post media';
+        $count = $items->count();
+
+        return $items->values()->map(fn ($item, $n) => $item->caption ?: ($count > 1 ? $base.' ('.($n + 1).' of '.$count.')' : $base));
     }
 
     public function preview(int $limit): ?string
@@ -266,7 +327,7 @@ class Post extends Model
             return $this->title;
         }
 
-        $plain = $this->plainBody();
+        $plain = $this->cardText();
 
         return $plain !== '' ? str($plain)->limit($limit)->toString() : null;
     }

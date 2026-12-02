@@ -12,5 +12,5 @@
 @if ($src)
     <img src="{{ $src }}" {{ $attributes->merge(['class' => "$box rounded-full object-cover"]) }} alt="" />
 @else
-    <span {{ $attributes->merge(['class' => "$box $text rounded-full bg-brand-600 text-white flex items-center justify-center font-semibold"]) }}>{{ $user->initials() }}</span>
+    <span {{ $attributes->merge(['class' => "$box $text rounded-full bg-editorial-accent-strong text-white flex items-center justify-center font-semibold"]) }}>{{ $user->initials() }}</span>
 @endif

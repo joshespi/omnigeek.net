@@ -79,6 +79,24 @@ class ShowPostTest extends TestCase
             ->assertDontSee('Unrelated story');
     }
 
+    public function test_related_scope_unions_categories_and_tags_and_excludes_the_post_itself(): void
+    {
+        $category = Category::create(['name' => 'Games']);
+        $tag = Tag::create(['name' => 'Co-op']);
+        $post = Post::factory()->create();
+        $post->categories()->attach($category);
+        $post->tags()->attach($tag);
+        $byCategory = Post::factory()->create();
+        $byCategory->categories()->attach($category);
+        $byTag = Post::factory()->create();
+        $byTag->tags()->attach($tag);
+        Post::factory()->create();
+
+        $ids = Post::relatedTo($post->load('categories', 'tags'))->pluck('id');
+
+        $this->assertEqualsCanonicalizing([$byCategory->id, $byTag->id], $ids->all());
+    }
+
     public function test_an_author_can_delete_from_the_post_page(): void
     {
         $user = User::factory()->create();

@@ -6,7 +6,7 @@
     $emojis = ['😀','😂','😅','😍','😎','🤔','🤯','🥳','😴','🙃','👍','👏','🙏','🔥','💯','⚡','🎉','🚀','💡','✅','❌','👀','❤️','💀','🤖','👾','🐛','📦','🕹️','🎮','💻','🛠️','📈','☕'];
 
     // Shared styling for every toolbar button; per-button modifiers (font-bold, etc.) appended.
-    $btn = 'px-2 py-0.5 text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 rounded';
+    $btn = 'px-2 py-0.5 text-xs text-editorial-body hover:bg-editorial-border rounded';
 @endphp
 
 <div
@@ -46,10 +46,10 @@
         },
     }"
     @if ($uploads) x-on:inline-image-uploaded.window="onImageUploaded($event.detail.url)" @endif
-    class="border border-gray-300 dark:border-gray-600 rounded-md overflow-hidden"
+    class="border border-editorial-border rounded-md overflow-hidden"
 >
     {{-- Toolbar wraps to multiple rows on narrow screens instead of overflowing. --}}
-    <div class="flex flex-wrap items-center gap-1 bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600 px-2 py-1">
+    <div class="flex flex-wrap items-center gap-1 bg-editorial-elevated border-b border-editorial-border px-2 py-1">
             <button type="button" @click="wrap('**', '**', 'bold text')" title="Bold"
                 class="{{ $btn }} font-bold">B</button>
             <button type="button" @click="wrap('*', '*', 'italic text')" title="Italic"
@@ -79,16 +79,16 @@
                     class="{{ $btn }}">😀</button>
                 <div x-show="emojiOpen" x-cloak x-transition
                     @click.outside="emojiOpen = false"
-                    class="absolute z-20 mt-1 left-0 w-56 max-h-44 overflow-y-auto grid grid-cols-8 gap-0.5 p-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-md shadow-lg">
+                    class="absolute z-20 mt-1 left-0 w-56 max-h-44 overflow-y-auto grid grid-cols-8 gap-0.5 p-2 bg-editorial-surface border border-editorial-border rounded-md shadow-lg">
                     <template x-for="e in emojis" :key="e">
                         <button type="button" @click="pickEmoji(e)" x-text="e"
-                            class="text-lg leading-none p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700"></button>
+                            class="text-lg leading-none p-1 rounded hover:bg-editorial-elevated"></button>
                     </template>
                 </div>
             </div>
 
         <button type="button" wire:click="togglePreview"
-            class="text-xs text-brand-600 dark:text-brand-400 hover:underline px-2 ml-auto">
+            class="text-xs text-editorial-accent hover:underline px-2 ml-auto">
             {{ $showPreview ? 'Write' : 'Preview' }}
         </button>
     </div>
@@ -98,21 +98,21 @@
             @if (trim($body))
                 <x-markdown :text="$body" />
             @else
-                <p class="text-gray-400 text-sm">Nothing to preview.</p>
+                <p class="text-editorial-muted text-sm">Nothing to preview.</p>
             @endif
         </div>
     @else
         <textarea x-ref="textarea" wire:model="{{ $model }}" rows="{{ $rows }}"
             @click="saveSel()" @keyup="saveSel()" @select="saveSel()"
             placeholder="What's on your mind? Markdown supported."
-            class="w-full border-0 dark:bg-gray-700 dark:text-gray-100 resize-y focus:ring-0 p-3 text-sm"></textarea>
+            class="w-full border-0 resize-y focus:ring-0 p-3 text-sm bg-editorial-surface text-editorial-heading"></textarea>
     @endif
 
     @if ($uploads)
         <input type="file" x-ref="imageInput" wire:model="inlineImage" accept="image/*" class="hidden" />
-        <p x-show="awaitingUpload" x-cloak class="px-3 pb-2 text-xs text-gray-400">Uploading image…</p>
+        <p x-show="awaitingUpload" x-cloak class="px-3 pb-2 text-xs text-editorial-muted">Uploading image…</p>
         @error('inlineImage')
-            <p class="px-3 pb-2 text-xs text-red-600">{{ $message }}</p>
+            <p class="px-3 pb-2 text-xs text-editorial-danger">{{ $message }}</p>
         @enderror
     @endif
 </div>

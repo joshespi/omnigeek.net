@@ -34,7 +34,7 @@
                 <x-theme-toggle />
             </div>
 
-            <div class="mt-4 w-full max-w-md rounded-xl border border-editorial-border bg-editorial-surface px-6 py-5">
+            <div class="mt-4 w-full max-w-md editorial-panel px-6 py-5">
                 {{ $slot }}
             </div>
         </main>
