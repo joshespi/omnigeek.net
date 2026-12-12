@@ -26,14 +26,33 @@
                                 class="mt-1 block w-full site-field shadow-sm"></textarea>
                             <x-input-error :messages="$errors->get('editingDescription')" class="mt-1" />
                         </div>
+                        <div>
+                            <x-input-label for="series-cover-{{ $series->id }}" :value="__('Cover image (optional)')" />
+                            @if ($editingCover && $editingCover->isPreviewable())
+                                <img src="{{ $editingCover->temporaryUrl() }}" alt="" class="mt-1 aspect-video w-full max-w-sm rounded-md object-cover object-top">
+                            @elseif ($series->cover_path && ! $removeCover)
+                                <img src="{{ $series->coverUrl() }}" alt="" class="mt-1 aspect-video w-full max-w-sm rounded-md object-cover object-top">
+                            @endif
+                            <input wire:model="editingCover" id="series-cover-{{ $series->id }}" type="file" accept="image/*" class="mt-2 block text-sm" />
+                            <div wire:loading wire:target="editingCover" class="mt-1 text-xs text-editorial-muted">Uploading…</div>
+                            @if ($series->cover_path && ! $editingCover)
+                                <label class="mt-2 flex items-center gap-2 text-sm text-editorial-muted">
+                                    <input type="checkbox" wire:model.live="removeCover"> Remove current cover
+                                </label>
+                            @endif
+                            <x-input-error :messages="$errors->get('editingCover')" class="mt-1" />
+                        </div>
                         <div class="flex items-center gap-3">
-                            <x-primary-button>{{ __('Save') }}</x-primary-button>
+                            <x-primary-button wire:loading.attr="disabled" wire:target="editingCover">{{ __('Save') }}</x-primary-button>
                             <button type="button" wire:click="$set('editingId', null)" class="text-sm text-editorial-muted hover:text-editorial-heading">Cancel</button>
                         </div>
                     </form>
                 @else
                     <div class="flex items-start justify-between gap-4">
-                        <div class="min-w-0">
+                        @if ($series->cover_path)
+                            <img src="{{ $series->coverUrl() }}" alt="" class="h-14 w-24 shrink-0 rounded object-cover object-top">
+                        @endif
+                        <div class="min-w-0 flex-1">
                             <a href="{{ route('series.show', $series) }}" wire:navigate class="font-medium text-editorial-heading hover:underline">{{ $series->name }}</a>
                             <span class="text-sm text-editorial-muted">· {{ $series->posts_count }} {{ Str::plural('post', $series->posts_count) }}</span>
                             <p class="mt-1 text-sm text-editorial-muted truncate">

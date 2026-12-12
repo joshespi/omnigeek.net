@@ -31,6 +31,12 @@
             <p class="editorial-eyebrow text-editorial-muted">Featured</p>
         @endif
         <x-post-categories :post="$post" />
+        @if (! $numbered && $post->series)
+            <a href="{{ route('series.show', $post->series) }}" wire:navigate
+                class="editorial-eyebrow text-editorial-muted transition-colors hover:text-editorial-accent [overflow-wrap:anywhere]">
+                {{ $post->series->name }}@if ($post->series_part) · Part {{ $post->series_part }}@endif
+            </a>
+        @endif
         <{{ $heading }} @class([
             'font-display font-bold leading-tight text-editorial-heading [overflow-wrap:anywhere]',
             'text-xl' => ! $featured && $hasCover,

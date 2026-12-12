@@ -5,17 +5,24 @@
         <div class="editorial-grid">
             @forelse ($allSeries as $series)
                 <a href="{{ route('series.show', $series) }}" wire:navigate
-                    class="editorial-card p-5">
-                    <div class="flex items-center justify-between gap-3">
-                        <span class="font-display text-lg font-semibold text-editorial-heading [overflow-wrap:anywhere]">{{ $series->name }}</span>
-                        <span class="shrink-0 text-sm text-editorial-muted">{{ $series->posts_count }} {{ Str::plural('part', $series->posts_count) }}</span>
-                    </div>
-                    @if ($series->description)
-                        {{-- Plain-text excerpt: the Markdown is rendered in full on the series page. --}}
-                        <p class="mt-2 text-sm text-editorial-body">
-                            {{ $series->excerpt(180) }}
-                        </p>
+                    class="editorial-card">
+                    @if ($series->cover_path)
+                        <div class="editorial-cover">
+                            <img src="{{ $series->coverUrl() }}" alt="" loading="lazy" class="h-full w-full object-cover object-top">
+                        </div>
                     @endif
+                    <div class="p-5">
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="font-display text-lg font-semibold text-editorial-heading [overflow-wrap:anywhere]">{{ $series->name }}</span>
+                            <span class="shrink-0 text-sm text-editorial-muted">{{ $series->posts_count }} {{ Str::plural('part', $series->posts_count) }}</span>
+                        </div>
+                        @if ($series->description)
+                            {{-- Plain-text excerpt: the Markdown is rendered in full on the series page. --}}
+                            <p class="mt-2 text-sm text-editorial-body">
+                                {{ $series->excerpt(180) }}
+                            </p>
+                        @endif
+                    </div>
                 </a>
             @empty
                 <p class="editorial-empty">No series yet.</p>

@@ -25,6 +25,7 @@ class SeriesFeed extends Component
 
         $posts = $this->series->postsInOrder()
             ->withCardRelations()
+            ->without('series')
             ->published()
             ->paginate(15);
 
@@ -39,6 +40,8 @@ class SeriesFeed extends Component
             'ogDescription' => $intro !== ''
                 ? $intro
                 : 'A series of posts: '.$this->series->name.' on '.config('app.name').'.',
+            // Null falls back to the site default image in the layout.
+            'ogImage' => $this->series->coverUrl(),
         ]);
     }
 }

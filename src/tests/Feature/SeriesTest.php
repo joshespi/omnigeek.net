@@ -102,6 +102,42 @@ class SeriesTest extends TestCase
             ->assertSee('Finale'); // next label
     }
 
+    public function test_single_post_names_its_series_above_the_title(): void
+    {
+        $series = Series::factory()->create(['name' => 'Journal of Espi']);
+        Post::factory()->inSeries($series, 1)->create(['title' => 'Intro']);
+        $second = Post::factory()->inSeries($series, 7)->create(['title' => 'Middle']);
+
+        Livewire::test(ShowPost::class, ['post' => $second])
+            ->assertSeeInOrder(['href="'.route('series.show', $series).'"', '<span>2 of 2 in Journal of Espi</span>', '<h1', 'Middle'], false);
+    }
+
+    public function test_a_post_outside_a_series_has_no_series_kicker(): void
+    {
+        $post = Post::factory()->create(['title' => 'Standalone']);
+
+        Livewire::test(ShowPost::class, ['post' => $post])
+            ->assertViewHas('series', fn ($context) => $context === null)
+            ->assertDontSee(' in Journal')
+            ->assertDontSee('Part 1 of');
+    }
+
+    public function test_the_home_feed_links_a_post_to_its_series_with_its_saved_part_number(): void
+    {
+        $series = Series::factory()->create(['name' => 'Journal of Espi']);
+        Post::factory()->inSeries($series, 7)->create(['title' => 'A late chapter']);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('href="'.route('series.show', $series).'"', false)
+            ->assertSeeTextInOrder(['Journal of Espi · Part 7', 'A late chapter']);
+
+        $this->get(route('series.show', $series))
+            ->assertOk()
+            ->assertSeeTextInOrder(['Part 7 ·', 'A late chapter'])
+            ->assertDontSeeText('Journal of Espi · Part 7');
+    }
+
     public function test_an_unpublished_post_has_no_series_context(): void
     {
         $series = Series::factory()->create();

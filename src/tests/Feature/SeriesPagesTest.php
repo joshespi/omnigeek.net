@@ -11,7 +11,9 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Notifications\NewPostPublished;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -66,6 +68,29 @@ class SeriesPagesTest extends TestCase
             ->assertDontSee('Start reading');
     }
 
+    public function test_a_series_cover_appears_on_the_index_and_in_the_series_page_metadata(): void
+    {
+        Storage::fake('public');
+        $series = Series::factory()->create(['cover_path' => 'series/cover.jpg']);
+        Post::factory()->inSeries($series, 1)->create();
+        $coverUrl = $series->coverUrl();
+
+        $this->get(route('series.index'))
+            ->assertOk()
+            ->assertSee('src="'.$coverUrl.'"', false);
+
+        $this->get(route('series.show', $series))
+            ->assertOk()
+            ->assertSee('src="'.$coverUrl.'"', false)
+            ->assertSee('<meta property="og:image" content="'.$coverUrl.'">', false);
+
+        $withoutCover = Series::factory()->create();
+        $this->get(route('series.show', $withoutCover))
+            ->assertOk()
+            ->assertDontSee('src="'.$coverUrl.'"', false)
+            ->assertSee('<meta property="og:image" content="'.asset('icons/web-app-manifest-512x512.png').'">', false);
+    }
+
     public function test_only_admins_can_reach_series_admin(): void
     {
         $this->get(route('admin.series'))->assertRedirect(route('login'));
@@ -116,9 +141,12 @@ class SeriesPagesTest extends TestCase
         $this->assertSame('Mine', $series->refresh()->name);
     }
 
-    public function test_deleting_a_series_keeps_its_posts(): void
+    public function test_deleting_a_series_removes_its_cover_and_keeps_its_posts(): void
     {
-        $series = Series::factory()->create();
+        $disk = Storage::fake('public');
+        $coverPath = 'series/cover.jpg';
+        $disk->put($coverPath, 'cover');
+        $series = Series::factory()->create(['cover_path' => $coverPath]);
         $post = Post::factory()->inSeries($series, 1)->create();
 
         Livewire::actingAs(User::factory()->admin()->create())
@@ -127,6 +155,7 @@ class SeriesPagesTest extends TestCase
 
         $this->assertDatabaseMissing('series', ['id' => $series->id]);
         $this->assertNull($post->refresh()->series_id);
+        $disk->assertMissing($coverPath);
     }
 
     public function test_a_non_admin_cannot_render_series_admin(): void
@@ -187,5 +216,86 @@ class SeriesPagesTest extends TestCase
         (new NotifySubscribersOfNewPost(Post::factory()->create()))->handle();
 
         Notification::assertSentOnDemandTimes(NewPostPublished::class, 1);
+    }
+
+    public function test_admin_can_upload_replace_and_remove_a_series_cover(): void
+    {
+        Storage::fake('public');
+        $series = Series::factory()->create();
+        $admin = User::factory()->admin()->create();
+
+        Livewire::actingAs($admin)->test(AdminSeries::class)
+            ->call('edit', $series->id)
+            ->set('editingCover', UploadedFile::fake()->image('a.jpg', 800, 400))
+            ->call('update')
+            ->assertHasNoErrors();
+
+        $first = $series->fresh()->cover_path;
+        $this->assertNotNull($first);
+        Storage::disk('public')->assertExists($first);
+
+        Livewire::actingAs($admin)->test(AdminSeries::class)
+            ->call('edit', $series->id)
+            ->set('editingCover', UploadedFile::fake()->image('b.jpg', 800, 400))
+            ->call('update');
+
+        $second = $series->fresh()->cover_path;
+        $this->assertNotSame($first, $second);
+        Storage::disk('public')->assertMissing($first);
+
+        Livewire::actingAs($admin)->test(AdminSeries::class)
+            ->call('edit', $series->id)
+            ->set('removeCover', true)
+            ->call('update');
+
+        $this->assertNull($series->fresh()->cover_path);
+        Storage::disk('public')->assertMissing($second);
+    }
+
+    public function test_series_cover_is_rejected_when_not_an_image(): void
+    {
+        $series = Series::factory()->create();
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(AdminSeries::class)
+            ->call('edit', $series->id)
+            ->set('editingCover', UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf'))
+            ->call('update')
+            ->assertHasErrors('editingCover');
+
+        $this->assertNull($series->fresh()->cover_path);
+    }
+
+    public function test_series_cover_is_rejected_when_an_image_dimension_exceeds_the_limit(): void
+    {
+        $series = Series::factory()->create(['cover_path' => 'series/cover.jpg']);
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(AdminSeries::class)
+            ->call('edit', $series->id)
+            ->set('editingCover', UploadedFile::fake()->image('wide.jpg', 4097, 1))
+            ->call('update')
+            ->assertHasErrors(['editingCover' => 'dimensions']);
+
+        $this->assertSame('series/cover.jpg', $series->fresh()->cover_path);
+    }
+
+    public function test_a_failed_cover_write_keeps_the_existing_series_cover(): void
+    {
+        $disk = Storage::fake('public');
+        $coverPath = 'series/cover.jpg';
+        $disk->put($coverPath, 'cover');
+        $series = Series::factory()->create(['cover_path' => $coverPath]);
+
+        $failingDisk = \Mockery::mock($disk);
+        $failingDisk->shouldReceive('put')->once()->andReturn(false);
+        Storage::set('public', $failingDisk);
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(AdminSeries::class)
+            ->call('edit', $series->id)
+            ->set('editingCover', UploadedFile::fake()->image('replacement.jpg'))
+            ->call('update')
+            ->assertHasErrors('editingCover');
+
+        $this->assertSame($coverPath, $series->fresh()->cover_path);
+        $disk->assertExists($coverPath);
     }
 }

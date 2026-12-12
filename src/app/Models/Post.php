@@ -109,12 +109,12 @@ class Post extends Model
 
     public function scopeWithFeedRelations(Builder $query): Builder
     {
-        return $query->with('user', 'categories', 'tags', 'media', 'series')->withCount('edits');
+        return $query->withCardRelations()->with('tags');
     }
 
     public function scopeWithCardRelations(Builder $query): Builder
     {
-        return $query->with('user', 'categories', 'media')->withCount('edits');
+        return $query->with('user', 'categories', 'media', 'series')->withCount('edits');
     }
 
     /**

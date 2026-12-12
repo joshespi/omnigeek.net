@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 class Series extends Model
 {
@@ -16,7 +17,27 @@ class Series extends Model
 
     protected $table = 'series';
 
-    protected $fillable = ['name', 'slug', 'description'];
+    protected $fillable = ['name', 'slug', 'description', 'cover_path'];
+
+    // Drop the cover file once the row no longer points at it: after a replace or
+    // remove is saved, and after the series is deleted.
+    protected static function booted(): void
+    {
+        static::updated(function (Series $series) {
+            if ($series->wasChanged('cover_path')) {
+                $series->deleteCoverFile($series->getOriginal('cover_path'));
+            }
+        });
+
+        static::deleted(fn (Series $series) => $series->deleteCoverFile($series->cover_path));
+    }
+
+    private function deleteCoverFile(?string $path): void
+    {
+        if ($path) {
+            Storage::disk('public')->delete($path);
+        }
+    }
 
     // The slug is set once, from the first name. Renaming must not move the URL or
     // orphan subscriptions, which store series by slug.
@@ -40,6 +61,11 @@ class Series extends Model
     public function excerpt(int $limit): string
     {
         return $this->description ? str(Markdown::plain($this->description))->limit($limit)->toString() : '';
+    }
+
+    public function coverUrl(): ?string
+    {
+        return $this->cover_path ? Storage::disk('public')->url($this->cover_path) : null;
     }
 
     // Posts in reading order: by part number, unnumbered last, then by date.
