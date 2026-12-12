@@ -1,4 +1,6 @@
 .git/
+.env
+backups/
 db_data/
 src/vendor/
 src/node_modules/

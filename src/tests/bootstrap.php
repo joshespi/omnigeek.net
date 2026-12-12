@@ -14,6 +14,7 @@ $testEnv = [
     'DB_USERNAME' => '',
     'DB_PASSWORD' => '',
     'DB_URL' => '',
+    'INITIAL_USER_PASSWORD' => 'omnigeek-test-only-password',
 ];
 
 foreach ($testEnv as $key => $value) {

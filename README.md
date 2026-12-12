@@ -15,16 +15,20 @@ Laravel · PHP · Livewire · MariaDB · nginx · Vite · Docker Compose. App co
 
 ```bash
 cp .env.example .env            # set APP_URL, DB creds, INITIAL_USER_*
-cp src/.env.example src/.env
 docker compose build
-docker compose run --rm app php artisan key:generate
+docker compose run --rm --no-deps --entrypoint php app artisan key:generate --show
+```
+
+Set `APP_KEY` in root `.env` to the value printed by Artisan. Keep the existing key when rebuilding a deployment.
+
+```bash
 docker compose up -d
 docker compose exec app php artisan migrate --seed
 ```
 
 Runs at <http://localhost:8084> (change the `8084:80` mapping if it clashes; match `APP_URL`). Admin login is `INITIAL_USER_EMAIL` / `INITIAL_USER_PASSWORD` from the root `.env`. Log in at `/login`.
 
-**Env:** root `.env` is per-deployment (injected into containers, wins on conflict); `src/.env` holds app defaults. Set `APP_URL` to the host clients actually reach (LAN IP/domain) — `localhost` breaks media URLs from other machines.
+Docker Compose injects values from root `.env` into the containers. Set `APP_URL` to the address users open so media URLs work outside the host.
 
 ## Features
 
@@ -32,10 +36,10 @@ Runs at <http://localhost:8084> (change the `8084:80` mapping if it clashes; mat
 - **Geeks** (`/geeks/{user}`) — per-user profile: avatar, bio, posts.
 - **Categories** — admin-curated; chips link to `/categories/{slug}`.
 - **Tags** — freeform, lowercased. `/tags` filters by selected tags (shareable URL).
-- **Series** — type a series name and part number on a post to group a multi-part read. `/series` lists every series with published parts; `/series/{slug}` shows its introduction, a "Start reading" link to the first part, and the parts in order. Each post in a series gets previous/next links.
+- **Series** — type a series name and part number on a post to group a multi-part read. `/series` lists series with published posts and shows their optional covers. `/series/{slug}` shows the cover, introduction, and parts in order. Feed cards link to the series. Each post shows its reading position and links to the previous and next posts.
 - **Removal requests** (`/removal-request`) — anyone named, quoted or pictured in a post can ask for it to be changed or taken down; every post page links to the form. No login, name and email optional, honeypot plus 5 requests an hour per address.
 - **Search** — `/search?q=` across title, body, author.
-- **Admin** — `/admin`: post + category management, series names and introductions, the removal-request queue, user list, activity log, site media. Gate: `is_admin = true`.
+- **Admin** — `/admin`: post + category management, series names, introductions and covers, the removal-request queue, user list, activity log, site media. Gate: `is_admin = true`.
 - **Email subscribe** (`/subscribe`) — double opt-in, no login. Filter by category/geek/tag/series; a series page's "Follow this series by email" link pre-selects it. Delivery: `instant` or `digest` (daily/weekly/monthly).
 - **Dark mode** — nav toggle, persisted.
 
