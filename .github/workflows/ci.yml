@@ -53,7 +53,6 @@ jobs:
         run: composer audit
 
       - name: Lint (Pint)
-        continue-on-error: true
         run: vendor/bin/pint --test
 
       # Views use @vite, so feature tests need a built manifest. This also
@@ -72,8 +71,42 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: bash -n scripts/deploy.sh
-      - run: docker build --target prod .
+      - run: bash -n scripts/deploy.sh scripts/ci/*.sh scripts/tests/*.sh
+      - name: Deploy script simulation
+        run: bash scripts/tests/deploy_test.sh
+      - name: Deploy gate decisions
+        run: bash scripts/tests/should_deploy_test.sh
+      - name: Rollback decisions
+        run: bash scripts/tests/rollback_decision_test.sh
+      # Both image jobs share one GitHub Actions layer cache (scope omnigeek-prod).
+      - uses: docker/setup-buildx-action@v3
+      - name: Build prod image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: prod
+          push: false
+          cache-from: type=gha,scope=omnigeek-prod
+          cache-to: type=gha,scope=omnigeek-prod,mode=max
+
+  compose-smoke:
+    name: Compose smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Warm the buildx builder with the shared layer cache. compose_smoke.sh's
+      # `compose up --build` then builds through this same builder and reuses
+      # those layers instead of rebuilding the prod image from scratch.
+      - uses: docker/setup-buildx-action@v3
+      - name: Warm prod image layers
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: prod
+          push: false
+          cache-from: type=gha,scope=omnigeek-prod
+      # Disposable db/app/nginx with a generated dummy .env; no secrets, no deploy.
+      - run: bash scripts/tests/compose_smoke.sh
 
   gate:
     name: Should this deploy?
@@ -90,31 +123,11 @@ jobs:
       - id: decide
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-              echo "::error::Tag $GITHUB_REF_NAME points at a commit that is not on main; not deploying."
-              exit 1
-            fi
-            echo "Deploying tag $GITHUB_REF_NAME"
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          labeled=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
-            --jq '[.[].labels[].name] | index("deploy") != null')
-          if [[ "$labeled" == true ]]; then
-            echo "Merged PR had the deploy label; deploying $GITHUB_SHA"
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-          else
-            echo "No v* tag and no deploy label; skipping deploy."
-          fi
+        run: bash scripts/ci/should_deploy.sh
 
   deploy:
     name: Deploy to core-services
-    needs: [test, docker-build, gate]
+    needs: [test, docker-build, compose-smoke, gate]
     if: needs.gate.outputs.deploy == 'true'
     runs-on: [self-hosted, homelab]
     environment: production
@@ -125,13 +138,29 @@ jobs:
       REF: ${{ needs.gate.outputs.ref }}
       DEPLOY_SSH: ssh -i /home/runner/.ssh/deploy -o BatchMode=yes joshe@192.168.86.42
     steps:
+      # Only for scripts/ci/rollback_decision.sh; the server pulls its own code.
+      - uses: actions/checkout@v7
+
       # deploy-app on the server runs scripts/deploy.sh with DEPLOY_REF=$REF,
       # which dumps the db, migrates, and ends with a /up health check.
+      # Wrapper contract (assumed): deploy-app must return non-zero when deploy.sh fails
+      # (the rollback steps only run on failure()) and must pass through deploy.sh's output,
+      # including the "DEPLOY STATUS:" line it prints on exit.
       - name: Deploy
-        run: $DEPLOY_SSH "omnigeek $REF"
+        shell: bash
+        run: |
+          $DEPLOY_SSH "omnigeek $REF" 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+
+      # Skips rollback only when the status line proves the deploy succeeded or failed
+      # before the new release went live (active=none); otherwise rolls back.
+      - name: Decide whether to roll back
+        id: rollback_decision
+        if: failure()
+        run: bash scripts/ci/rollback_decision.sh "$RUNNER_TEMP/deploy.log"
 
       # Code-only rollback. A broken migration still needs a manual restore
       # from backups/pre-deploy-*.sql.gz on the server.
       - name: Roll back to the previous version
-        if: failure()
+        # Fails closed: a missing decision (the decision step itself failed) still rolls back.
+        if: failure() && steps.rollback_decision.outputs.rollback != 'false'
         run: $DEPLOY_SSH "omnigeek rollback"

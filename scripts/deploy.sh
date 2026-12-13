@@ -16,21 +16,69 @@
 # rewrite this very script mid-run.
 set -euo pipefail
 
+# Deploy progress for whoever decides on rollback. Rewritten after every stage as key=value lines:
+#   stages=   completed stages, in order (each is one run_stage call in main)
+#   current=  stage in progress, or the one that failed
+#   active=   none (old containers untouched) | unknown (compose up started, not confirmed)
+#             | new (compose up succeeded; the new release is serving)
+#   result=   running | ok | failed;  exit= exit status
+STATE_FILE="${DEPLOY_STATE_FILE:-/tmp/omnigeek-deploy.state}"
+LOCK_FILE="${DEPLOY_LOCK_FILE:-/tmp/omnigeek-deploy.lock}"
+STATE_STAGES="" STATE_CURRENT="" STATE_ACTIVE=none OLD_SHA="" NEW_SHA="" STATE_RESULT=running STATE_EXIT=""
+STATE_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+write_state() {
+    {
+        echo "started=$STATE_STARTED"
+        echo "updated=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "ref=${DEPLOY_REF:-}"
+        echo "old=$OLD_SHA"
+        echo "new=$NEW_SHA"
+        echo "stages=${STATE_STAGES# }"
+        echo "current=$STATE_CURRENT"
+        echo "active=$STATE_ACTIVE"
+        echo "result=$STATE_RESULT"
+        echo "exit=$STATE_EXIT"
+    } > "$STATE_FILE.tmp" && mv -f -- "$STATE_FILE.tmp" "$STATE_FILE" || echo "WARNING: could not write $STATE_FILE" >&2
+}
+# Runs one stage: mark it current, run it, mark it done. If the command fails (or exits), the
+# done step is never reached, so current= keeps naming the failed stage.
+run_stage() {
+    local name="$1"
+    shift
+    STATE_CURRENT="$name"; write_state
+    "$@"
+    STATE_STAGES="$STATE_STAGES $STATE_CURRENT"; STATE_CURRENT=""; write_state
+}
+on_exit() {
+    local status=$?
+    STATE_EXIT=$status
+    if (( status == 0 )); then STATE_RESULT=ok; else STATE_RESULT=failed; fi
+    write_state
+    echo "DEPLOY STATUS: result=$STATE_RESULT exit=$status active=$STATE_ACTIVE failed_stage=${STATE_CURRENT:-none} stages=${STATE_STAGES# } state=$STATE_FILE" >&2
+    exit "$status"
+}
+
 # Two deploys at once would race on git, compose and migrations. Wait up to 10 minutes.
-exec 9>/tmp/omnigeek-deploy.lock
+# The state file belongs to whichever deploy holds the lock, so a deploy that is still waiting
+# (or gives up waiting) must not write it.
+exec 9>"$LOCK_FILE"
 if ! flock -w 600 9; then
-    echo "ERROR: another deploy is still running" >&2
+    echo "ERROR: another deploy is still running; $STATE_FILE left untouched" >&2
+    # Nothing was touched, so tell CI not to roll back the deploy that holds the lock.
+    echo "DEPLOY STATUS: result=failed exit=1 active=none failed_stage=lock stages= state=none" >&2
     exit 1
 fi
+trap on_exit EXIT
+STATE_STAGES=" lock"; write_state
 
-main() {
-    cd "$(dirname "${BASH_SOURCE[0]}")/.."
+PULL=1 BACKUP=1
 
-    local pull=1 backup=1 arg
+stage_preflight() {
+    local arg
     for arg in "$@"; do
         case "$arg" in
-            --no-pull) pull=0 ;;
-            --no-backup) backup=0 ;;
+            --no-pull) PULL=0 ;;
+            --no-backup) BACKUP=0 ;;
             *) echo "Usage: $0 [--no-pull] [--no-backup]" >&2; exit 2 ;;
         esac
     done
@@ -40,9 +88,11 @@ main() {
         exit 1
     fi
 
-    local old new ref="${DEPLOY_REF:-}"
-    old="$(git rev-parse HEAD)"
-    if [[ "$pull" == 1 ]]; then
+    OLD_SHA="$(git rev-parse HEAD)"
+}
+
+stage_fetch() {
+    if [[ "$PULL" == 1 ]]; then
         # Refuse to deploy over hand-edits to tracked files. Untracked files (.env, db_data,
         # backups) are fine.
         if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
@@ -50,49 +100,55 @@ main() {
             git status --short --untracked-files=no >&2
             exit 1
         fi
-        if [[ -n "$ref" ]]; then
+        if [[ -n "${DEPLOY_REF:-}" ]]; then
             git fetch --quiet --force --tags origin
-            git checkout --quiet --detach "$ref"
+            git checkout --quiet --detach "$DEPLOY_REF"
         else
             git fetch --quiet origin main
             git merge --ff-only --quiet origin/main
         fi
     fi
-    new="$(git rev-parse HEAD)"
-    echo "==> ${old:0:7} -> ${new:0:7}"
+    NEW_SHA="$(git rev-parse HEAD)"
+}
 
-    # Safety net before any migration runs. Skipped on a first deploy when the db isn't up yet.
-    if [[ "$backup" == 1 ]]; then
-        local running
-        if ! running="$(docker compose ps --status running --services)"; then
-            echo "ERROR: could not check database status; aborting before deployment" >&2
+# Safety net before any migration runs. Skipped on a first deploy when the db isn't up yet.
+stage_backup() {
+    [[ "$BACKUP" == 1 ]] || return 0
+    local running
+    if ! running="$(docker compose ps --status running --services)"; then
+        echo "ERROR: could not check database status; aborting before deployment" >&2
+        exit 1
+    fi
+
+    if grep -qx db <<< "$running"; then
+        echo "==> pre-deploy database dump"
+        mkdir -p backups
+        local out temporary
+        out="backups/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ)-${OLD_SHA:0:7}.sql.gz"
+        temporary="$(mktemp "${out}.tmp.XXXXXX")"
+        if ! docker compose exec -T db sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" --single-transaction --routines "$MARIADB_DATABASE"' | gzip > "$temporary"; then
+            rm -f -- "$temporary"
+            echo "ERROR: database dump failed; aborting before deployment" >&2
             exit 1
         fi
 
-        if grep -qx db <<< "$running"; then
-            echo "==> pre-deploy database dump"
-            mkdir -p backups
-            local out temporary
-            out="backups/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ)-${old:0:7}.sql.gz"
-            temporary="$(mktemp "${out}.tmp.XXXXXX")"
-            if ! docker compose exec -T db sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" --single-transaction --routines "$MARIADB_DATABASE"' | gzip > "$temporary"; then
-                rm -f -- "$temporary"
-                echo "ERROR: database dump failed; aborting before deployment" >&2
-                exit 1
-            fi
-
-            mv -- "$temporary" "$out"
-            echo "    $out"
-            # keep the 10 most recent pre-deploy dumps
-            ls -1t backups/pre-deploy-*.sql.gz | tail -n +11 | xargs -r rm -f --
-        fi
+        mv -- "$temporary" "$out"
+        echo "    $out"
+        # keep the 10 most recent pre-deploy dumps
+        ls -1t backups/pre-deploy-*.sql.gz | tail -n +11 | xargs -r rm -f --
     fi
+}
 
+stage_build() {
     echo "==> docker compose up -d --build"
+    STATE_ACTIVE=unknown
     BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose up -d --build --remove-orphans
+    STATE_ACTIVE=new
+}
 
-    app() { docker compose exec -T app "$@"; }
+app() { docker compose exec -T app "$@"; }
 
+stage_app_ready() {
     echo "==> waiting for app"
     local tries=0
     until app php -v >/dev/null 2>&1; do
@@ -103,26 +159,32 @@ main() {
         fi
         sleep 2
     done
+}
 
+stage_migrate() {
     echo "==> migrate"
     app php artisan migrate --force
+}
 
+stage_optimize() {
     echo "==> optimize"
     app php artisan optimize:clear
     app php artisan optimize
+}
 
-    # Hit Laravel's built-in /up health route through nginx.
-    health_failed() {
-        echo "ERROR: health check failed: $1" >&2
-        docker compose logs --tail 50 app >&2
-        echo "To roll back code:  DEPLOY_REF=${old} bash scripts/deploy.sh --no-backup" >&2
-        echo "If a migration broke data, restore the newest backups/pre-deploy-*.sql.gz first." >&2
-        exit 1
-    }
-    local hostport url
+health_failed() {
+    echo "ERROR: health check failed: $1" >&2
+    docker compose logs --tail 50 app >&2
+    echo "To roll back code:  DEPLOY_REF=${OLD_SHA} bash scripts/deploy.sh --no-backup" >&2
+    echo "If a migration broke data, restore the newest backups/pre-deploy-*.sql.gz first." >&2
+    exit 1
+}
+
+# Hit Laravel's built-in /up health route through nginx.
+stage_health() {
+    local hostport url tries=0
     hostport="$(docker compose port nginx 80)" || health_failed "nginx port 80 is not published"
     url="http://localhost:${hostport##*:}/up"
-    tries=0
     until curl -fsS -o /dev/null --max-time 15 "$url"; do
         tries=$((tries + 1))
         if (( tries > 5 )); then
@@ -130,9 +192,29 @@ main() {
         fi
         sleep 3
     done
+}
 
-    docker image prune -f >/dev/null
-    echo "Deployed ${new:0:7}; /up OK."
+# The release is live and healthy by now, so a prune failure only warns: failing here would
+# make CI roll back a good release.
+stage_prune() {
+    if ! docker image prune -f >/dev/null; then
+        echo "WARNING: docker image prune failed; old images left behind" >&2
+    fi
+}
+
+main() {
+    cd "$(dirname "${BASH_SOURCE[0]}")/.."
+    run_stage preflight stage_preflight "$@"
+    run_stage fetch stage_fetch
+    echo "==> ${OLD_SHA:0:7} -> ${NEW_SHA:0:7}"
+    run_stage backup stage_backup
+    run_stage build stage_build
+    run_stage app_ready stage_app_ready
+    run_stage migrate stage_migrate
+    run_stage optimize stage_optimize
+    run_stage health stage_health
+    run_stage prune stage_prune
+    echo "Deployed ${NEW_SHA:0:7}; /up OK."
 }
 
 main "$@"
