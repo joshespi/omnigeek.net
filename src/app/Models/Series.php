@@ -4,10 +4,13 @@ namespace App\Models;
 
 use App\Models\Concerns\HasSlug;
 use App\Support\Markdown;
+use App\Support\OwnedFile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class Series extends Model
@@ -20,23 +23,51 @@ class Series extends Model
     protected $fillable = ['name', 'slug', 'description', 'cover_path'];
 
     // Drop the cover file once the row no longer points at it: after a replace or
-    // remove is saved, and after the series is deleted.
+    // remove is saved, and after the series is deleted. Deletion waits for the
+    // enclosing transaction to commit, so a rollback never points at a missing file.
     protected static function booted(): void
     {
         static::updated(function (Series $series) {
             if ($series->wasChanged('cover_path')) {
-                $series->deleteCoverFile($series->getOriginal('cover_path'));
+                static::deleteCoverFileAfterCommit($series->getOriginal('cover_path'));
             }
         });
 
-        static::deleted(fn (Series $series) => $series->deleteCoverFile($series->cover_path));
+        static::deleted(fn (Series $series) => static::deleteCoverFileAfterCommit($series->cover_path));
     }
 
-    private function deleteCoverFile(?string $path): void
+    private static function deleteCoverFileAfterCommit(?string $path): void
     {
-        if ($path) {
-            Storage::disk('public')->delete($path);
+        // Only delete files we own: paths under the series covers directory.
+        if (! OwnedFile::isOwned('series', $path)) {
+            return;
         }
+
+        DB::afterCommit(function () use ($path) {
+            try {
+                OwnedFile::delete('series', $path);
+            } catch (\Throwable $e) {
+                Log::warning('Could not delete retired series cover.', ['path' => $path, 'error' => $e->getMessage()]);
+            }
+        });
+    }
+
+    // Reload a series under a row lock. Call inside a transaction.
+    public static function lockedOrFail(int $id): self
+    {
+        return static::whereKey($id)->lockForUpdate()->firstOrFail();
+    }
+
+    // The cover path to save: a new upload wins over "remove", otherwise keep the current one.
+    public function nextCoverPath(?string $newPath, bool $remove): ?string
+    {
+        return $newPath ?? ($remove ? null : $this->cover_path);
+    }
+
+    // Drop a freshly stored upload that never made it onto a row.
+    public static function discardUnsavedCover(?string $path): void
+    {
+        OwnedFile::delete('series', $path);
     }
 
     // The slug is set once, from the first name. Renaming must not move the URL or

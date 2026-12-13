@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\FlushesNavigationData;
 use App\Support\ImageProcessor;
+use App\Support\OwnedFile;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -31,9 +32,7 @@ class User extends Authenticatable
         static::deleting(function (User $user) {
             $user->posts()->anyFeed()->get()->each->delete();
 
-            if ($user->avatar_path) {
-                Storage::disk('public')->delete($user->avatar_path);
-            }
+            OwnedFile::delete('avatars', $user->avatar_path);
         });
     }
 
@@ -83,15 +82,13 @@ class User extends Authenticatable
 
         $this->forceFill(['avatar_path' => $newPath])->save();
 
-        if ($oldPath) {
-            Storage::disk('public')->delete($oldPath);
-        }
+        OwnedFile::delete('avatars', $oldPath);
     }
 
     public function clearAvatar(): void
     {
         if ($this->avatar_path) {
-            Storage::disk('public')->delete($this->avatar_path);
+            OwnedFile::delete('avatars', $this->avatar_path);
             $this->forceFill(['avatar_path' => null])->save();
         }
     }

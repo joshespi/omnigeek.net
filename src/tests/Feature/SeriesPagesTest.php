@@ -158,6 +158,39 @@ class SeriesPagesTest extends TestCase
         $disk->assertMissing($coverPath);
     }
 
+    public function test_deleting_a_series_never_deletes_a_cover_outside_the_series_directory(): void
+    {
+        $disk = Storage::fake('public');
+        $disk->put('site/logo.png', 'logo');
+        $disk->put('series/x.jpg', 'x');
+        $outside = Series::factory()->create(['cover_path' => 'site/logo.png']);
+        $traversal = Series::factory()->create(['cover_path' => 'series/../site/logo.png']);
+        $admin = User::factory()->admin()->create();
+
+        Livewire::actingAs($admin)->test(AdminSeries::class)->call('delete', $outside->id);
+        Livewire::actingAs($admin)->test(AdminSeries::class)->call('delete', $traversal->id);
+
+        $disk->assertExists('site/logo.png');
+        $disk->assertExists('series/x.jpg');
+    }
+
+    public function test_a_new_upload_wins_over_the_remove_cover_checkbox(): void
+    {
+        Storage::fake('public');
+        $series = Series::factory()->create();
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(AdminSeries::class)
+            ->call('edit', $series->id)
+            ->set('editingCover', UploadedFile::fake()->image('a.jpg', 800, 400))
+            ->set('removeCover', true)
+            ->call('update')
+            ->assertHasNoErrors();
+
+        $path = $series->fresh()->cover_path;
+        $this->assertNotNull($path);
+        Storage::disk('public')->assertExists($path);
+    }
+
     public function test_a_non_admin_cannot_render_series_admin(): void
     {
         Livewire::actingAs(User::factory()->create())
@@ -297,5 +330,39 @@ class SeriesPagesTest extends TestCase
 
         $this->assertSame($coverPath, $series->fresh()->cover_path);
         $disk->assertExists($coverPath);
+    }
+
+    public function test_a_failed_database_save_removes_the_newly_stored_cover(): void
+    {
+        $disk = Storage::fake('public');
+        $coverPath = 'series/cover.jpg';
+        $disk->put($coverPath, 'cover');
+        $series = Series::factory()->create(['cover_path' => $coverPath]);
+        $before = $disk->allFiles('series');
+
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(AdminSeries::class)
+            ->call('edit', $series->id)
+            ->set('editingCover', UploadedFile::fake()->image('replacement.jpg'));
+
+        // Armed only around the update call; the app is rebuilt per test, so it can't leak.
+        $armed = true;
+        Series::saving(function () use (&$armed) {
+            if ($armed) {
+                throw new \RuntimeException('simulated save failure');
+            }
+        });
+
+        try {
+            $component->call('update');
+            $this->fail('The save failure should have surfaced.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('simulated save failure', $e->getMessage());
+        } finally {
+            $armed = false;
+        }
+
+        $this->assertSame($coverPath, $series->fresh()->cover_path);
+        $disk->assertExists($coverPath);
+        $this->assertEqualsCanonicalizing($before, $disk->allFiles('series'));
     }
 }

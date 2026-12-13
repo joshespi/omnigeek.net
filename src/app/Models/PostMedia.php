@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\OwnedFile;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -15,7 +16,7 @@ class PostMedia extends Model
         // Fires on every delete path (Livewire, cascade-via-Post, tinker) so the
         // stored file never orphans. DB FK cascade deletes rows but skips events,
         // so Post::deleting deletes children in PHP to route them through here.
-        static::deleting(fn (PostMedia $media) => Storage::disk('public')->delete($media->path));
+        static::deleting(fn (PostMedia $media) => OwnedFile::delete('uploads', $media->path));
     }
 
     public function post(): BelongsTo

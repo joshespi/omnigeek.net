@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Storage;
 class SiteMedia
 {
     public const LOGO = 'site/logo.png';
+
     public const OG_DEFAULT = 'site/og-default.png';
 
     public static function logoUrl(): ?string
@@ -31,7 +32,7 @@ class SiteMedia
 
     public static function delete(string $path): void
     {
-        Storage::disk('public')->delete($path);
+        OwnedFile::delete('site', $path);
         Cache::memo()->forget(self::cacheKey($path));
     }
 
