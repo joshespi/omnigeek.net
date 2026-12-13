@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 class Subscription extends Model
 {
     use HasFactory;
+
     protected $fillable = ['email', 'token', 'confirmed_at', 'channel', 'frequency', 'filters', 'last_notified_at'];
 
     protected function casts(): array

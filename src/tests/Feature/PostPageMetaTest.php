@@ -118,7 +118,7 @@ class PostPageMetaTest extends TestCase
     {
         $post = Post::factory()->create([
             'title' => 'A Fine Title',
-            'body' => "**Bold** claim with a [link](https://example.com) and `code`",
+            'body' => '**Bold** claim with a [link](https://example.com) and `code`',
         ]);
 
         $this->get(route('posts.show', $post))

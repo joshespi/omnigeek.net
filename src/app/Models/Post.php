@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 #[ObservedBy(PostObserver::class)]
@@ -160,7 +162,7 @@ class Post extends Model
         return $query->orderByRaw('COALESCE(published_at, created_at) DESC')->latest('id');
     }
 
-    public function displayDate(): \Illuminate\Support\Carbon
+    public function displayDate(): Carbon
     {
         return $this->published_at ?? $this->created_at;
     }
@@ -175,8 +177,8 @@ class Post extends Model
 
             return $query->where(function (Builder $q) use ($like) {
                 $q->where('title', 'like', $like)
-                  ->orWhere('body', 'like', $like)
-                  ->orWhereHas('user', fn (Builder $u) => $u->where('name', 'like', $like));
+                    ->orWhere('body', 'like', $like)
+                    ->orWhereHas('user', fn (Builder $u) => $u->where('name', 'like', $like));
             });
         }
 
@@ -313,7 +315,7 @@ class Post extends Model
      * Alt text per media item: its caption, else a description of the post (numbered when
      * there are several). Computed once per gallery and passed to x-media-viewer.
      */
-    public static function mediaAlts(\Illuminate\Support\Collection $items, ?Post $post): \Illuminate\Support\Collection
+    public static function mediaAlts(Collection $items, ?Post $post): Collection
     {
         $base = $post?->preview(80) ?? 'Post media';
         $count = $items->count();

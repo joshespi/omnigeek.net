@@ -25,8 +25,11 @@ class AdminUsers extends Component
     public ?string $inviteLink = null;
 
     public ?int $editingId = null;
+
     public string $editingName = '';
+
     public string $editingEmail = '';
+
     public string $editingBio = '';
 
     #[Validate('nullable|image|max:5120')]

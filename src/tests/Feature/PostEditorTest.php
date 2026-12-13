@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -149,7 +150,7 @@ class PostEditorTest extends TestCase
         $post = Post::factory()->for($owner)->create();
 
         Livewire::test(PostEditor::class, ['post' => $post])
-            ->set('inlineImage', \Illuminate\Http\UploadedFile::fake()->image('shot.png'))
+            ->set('inlineImage', UploadedFile::fake()->image('shot.png'))
             ->assertForbidden();
     }
 
@@ -161,7 +162,7 @@ class PostEditorTest extends TestCase
 
         Livewire::actingAs($other)
             ->test(PostEditor::class, ['post' => $post])
-            ->set('inlineImage', \Illuminate\Http\UploadedFile::fake()->image('shot.png'))
+            ->set('inlineImage', UploadedFile::fake()->image('shot.png'))
             ->assertForbidden();
     }
 

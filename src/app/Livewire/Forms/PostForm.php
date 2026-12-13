@@ -8,6 +8,7 @@ use App\Models\Post;
 use App\Models\Series;
 use App\Models\Tag;
 use App\Support\PostMediaHandler;
+use Carbon\Carbon;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Validate;
 use Livewire\Form;
@@ -90,14 +91,14 @@ class PostForm extends Form
             : null;
 
         $attributes = [
-            'title'      => trim($this->title) ?: null,
-            'body'       => trim($this->body) ?: null,
+            'title' => trim($this->title) ?: null,
+            'body' => trim($this->body) ?: null,
             'youtube_id' => $youtubeId,
-            'published_at' => $this->publishedAt ? \Carbon\Carbon::parse($this->publishedAt) : null,
-            'feed'       => $this->toMemes ? Feed::Memes : Feed::Main,
+            'published_at' => $this->publishedAt ? Carbon::parse($this->publishedAt) : null,
+            'feed' => $this->toMemes ? Feed::Memes : Feed::Main,
             // NSFW only applies to memes — a main-feed post is never marked NSFW.
-            'nsfw'       => $this->toMemes && $this->nsfw,
-            'series_id'   => $series?->id,
+            'nsfw' => $this->toMemes && $this->nsfw,
+            'series_id' => $series?->id,
             'series_part' => $series ? $this->seriesPart : null,
         ];
 

@@ -25,8 +25,8 @@ class PostMediaHandler
             : ImageProcessor::compress($file, 'uploads', 1600);
 
         return $post->media()->create([
-            'path'       => $path,
-            'type'       => $isVideo ? 'video' : 'image',
+            'path' => $path,
+            'type' => $isVideo ? 'video' : 'image',
             'sort_order' => $sortOrder ?? $post->media()->max('sort_order') + 1,
         ]);
     }

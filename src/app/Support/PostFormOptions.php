@@ -5,13 +5,14 @@ namespace App\Support;
 use App\Models\Category;
 use App\Models\Series;
 use App\Models\Tag;
+use Illuminate\Support\Collection;
 
 class PostFormOptions
 {
     /**
      * The category/tag/series option sets shared by the compose and edit post forms.
      *
-     * @return array{categories: \Illuminate\Support\Collection, tagHints: \Illuminate\Support\Collection, seriesHints: \Illuminate\Support\Collection}
+     * @return array{categories: Collection, tagHints: Collection, seriesHints: Collection}
      */
     public static function forRender(): array
     {

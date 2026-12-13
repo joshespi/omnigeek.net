@@ -93,7 +93,7 @@ class DemoPostsSeeder extends Seeder
         }
 
         foreach ($posts as $attrs) {
-            $tags      = $attrs['tags'] ?? null;
+            $tags = $attrs['tags'] ?? null;
             $mediaPath = $attrs['media_path'] ?? null;
             $mediaType = $attrs['media_type'] ?? null;
             unset($attrs['tags'], $attrs['media_path'], $attrs['media_type']);
@@ -102,8 +102,8 @@ class DemoPostsSeeder extends Seeder
 
             if ($mediaPath) {
                 $post->media()->create([
-                    'path'       => $mediaPath,
-                    'type'       => $mediaType ?? 'image',
+                    'path' => $mediaPath,
+                    'type' => $mediaType ?? 'image',
                     'sort_order' => 0,
                 ]);
             }

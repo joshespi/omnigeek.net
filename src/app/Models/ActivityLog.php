@@ -26,12 +26,12 @@ class ActivityLog extends Model
         // but fail with a clear message rather than a cryptic DB constraint violation
         // if that ever stops being true.
         static::create([
-            'user_id'       => auth()->id() ?? throw new \RuntimeException('ActivityLog::record() requires an authenticated user.'),
-            'action'        => $action,
-            'subject_type'  => $subjectType,
-            'subject_id'    => $subjectId,
+            'user_id' => auth()->id() ?? throw new \RuntimeException('ActivityLog::record() requires an authenticated user.'),
+            'action' => $action,
+            'subject_type' => $subjectType,
+            'subject_id' => $subjectId,
             'subject_label' => $subjectLabel,
-            'meta'          => $meta ?: null,
+            'meta' => $meta ?: null,
         ]);
     }
 }
