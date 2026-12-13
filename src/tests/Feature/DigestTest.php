@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Enums\DigestCadence;
+use App\Livewire\Subscribe;
 use App\Models\Post;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Notifications\DigestNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class DigestTest extends TestCase
@@ -131,7 +133,7 @@ class DigestTest extends TestCase
 
     public function test_subscribe_form_saves_digest_frequency(): void
     {
-        \Livewire\Livewire::test(\App\Livewire\Subscribe::class)
+        Livewire::test(Subscribe::class)
             ->set('email', 'digest@example.com')
             ->set('frequency', 'digest')
             ->call('save')

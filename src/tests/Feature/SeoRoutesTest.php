@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Feed;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\Tag;
@@ -40,7 +41,7 @@ class SeoRoutesTest extends TestCase
 
     public function test_sitemap_excludes_nsfw_memes(): void
     {
-        $meme = Post::factory()->create(['feed' => \App\Enums\Feed::Memes, 'nsfw' => true]);
+        $meme = Post::factory()->create(['feed' => Feed::Memes, 'nsfw' => true]);
 
         $response = $this->get(route('sitemap'));
 
@@ -62,7 +63,7 @@ class SeoRoutesTest extends TestCase
 
     public function test_rss_feed_excludes_memes(): void
     {
-        $meme = Post::factory()->create(['feed' => \App\Enums\Feed::Memes, 'title' => 'A meme post']);
+        $meme = Post::factory()->create(['feed' => Feed::Memes, 'title' => 'A meme post']);
 
         $response = $this->get(route('feed'));
 

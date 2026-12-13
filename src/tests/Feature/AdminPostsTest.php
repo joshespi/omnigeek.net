@@ -36,7 +36,7 @@ class AdminPostsTest extends TestCase
         Post::factory()->memes()->create(['body' => 'meme feed post']);
 
         Livewire::actingAs(User::factory()->admin()->create())
-            ->test(\App\Livewire\AdminPosts::class)
+            ->test(AdminPosts::class)
             ->assertSee('main feed post')   // 'all' default shows both
             ->assertSee('meme feed post')
             ->set('feedFilter', 'memes')

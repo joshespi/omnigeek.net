@@ -8,8 +8,8 @@ use App\Livewire\Concerns\HandlesInlineImageUpload;
 use App\Livewire\Forms\PostForm;
 use App\Support\PostFormOptions;
 use App\Support\PostMediaHandler;
-use Livewire\Component;
 use Livewire\Attributes\Validate;
+use Livewire\Component;
 use Livewire\WithFileUploads;
 
 class ComposePost extends Component

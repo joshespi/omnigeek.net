@@ -5,7 +5,7 @@ namespace App\Livewire;
 use App\Models\ActivityLog;
 use App\Models\Series;
 use App\Support\ImageProcessor;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use League\Flysystem\UnableToWriteFile;
 use Livewire\Attributes\Layout;
@@ -61,12 +61,11 @@ class AdminSeries extends Component
             return;
         }
 
+        // Compress before taking the row lock so the lock is held only for the write.
         try {
-            $coverPath = match (true) {
-                (bool) $this->editingCover => ImageProcessor::compress($this->editingCover, 'series', 1600, requireWrite: true),
-                $this->removeCover => null,
-                default => $series->cover_path,
-            };
+            $newCover = $this->editingCover
+                ? ImageProcessor::compress($this->editingCover, 'series', 1600, requireWrite: true)
+                : null;
         } catch (UnableToWriteFile $e) {
             report($e);
             $this->addError('editingCover', 'The cover could not be saved. Please try again.');
@@ -74,18 +73,23 @@ class AdminSeries extends Component
             return;
         }
 
-        // Series::updated drops the old cover file once the new path is saved.
+        // Reload under a row lock so concurrent edits see each other's cover path.
+        // Series::updated drops the retired cover file after commit.
         try {
-            $series->update([
-                'name' => trim($this->editingName),
-                'description' => trim($this->editingDescription) ?: null,
-                'cover_path' => $coverPath,
-            ]);
+            $series = DB::transaction(function () use ($series, $newCover) {
+                $locked = Series::lockedOrFail($series->id);
+
+                $locked->update([
+                    'name' => trim($this->editingName),
+                    'description' => trim($this->editingDescription) ?: null,
+                    'cover_path' => $locked->nextCoverPath($newCover, $this->removeCover),
+                ]);
+
+                return $locked;
+            });
         } catch (\Throwable $e) {
             // Don't orphan a freshly compressed upload if the save fails.
-            if ($coverPath && $coverPath !== $series->getOriginal('cover_path')) {
-                Storage::disk('public')->delete($coverPath);
-            }
+            Series::discardUnsavedCover($newCover);
 
             throw $e;
         }
@@ -99,12 +103,15 @@ class AdminSeries extends Component
     {
         $this->authorize('admin');
 
-        $series = Series::findOrFail($id);
+        DB::transaction(function () use ($id) {
+            $series = Series::lockedOrFail($id);
 
-        ActivityLog::record('series.delete', 'series', $series->id, $series->name);
+            ActivityLog::record('series.delete', 'series', $series->id, $series->name);
 
-        // posts.series_id is nullOnDelete: the posts stay, they just leave the series.
-        $series->delete();
+            // posts.series_id is nullOnDelete: the posts stay, they just leave the series.
+            // Series::deleted drops the cover file after commit.
+            $series->delete();
+        });
     }
 
     #[Layout('layouts.app')]

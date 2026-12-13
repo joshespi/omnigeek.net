@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\Feed;
 use App\Livewire\ComposePost;
 use App\Livewire\Feed as FeedComponent;
+use App\Livewire\PostEditor;
 use App\Livewire\ShowPost;
 use App\Models\ActivityLog;
 use App\Models\Post;
@@ -70,7 +71,7 @@ class PostActivityLogTest extends TestCase
         $post = Post::factory()->for($user)->create();
 
         Livewire::actingAs($user)
-            ->test(\App\Livewire\PostEditor::class, ['post' => $post])
+            ->test(PostEditor::class, ['post' => $post])
             ->call('startEditing')
             ->set('form.body', 'edited body')
             ->call('save');

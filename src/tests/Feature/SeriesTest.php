@@ -2,8 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Feed;
 use App\Livewire\ComposePost;
-use App\Livewire\SeriesFeed;
+use App\Livewire\PostEditor;
 use App\Livewire\ShowPost;
 use App\Models\Post;
 use App\Models\Series;
@@ -158,7 +159,7 @@ class SeriesTest extends TestCase
 
         // A direct feed flip (as moveToOtherFeed does) must not leave a meme in a series —
         // the invariant is enforced in the model, not just the compose form.
-        $post->update(['feed' => \App\Enums\Feed::Memes]);
+        $post->update(['feed' => Feed::Memes]);
 
         $this->assertNull($post->refresh()->series_id);
         $this->assertNull($post->series_part);
@@ -178,7 +179,7 @@ class SeriesTest extends TestCase
         $post = Post::factory()->for($user)->inSeries($series, 1)->create();
 
         Livewire::actingAs($user)
-            ->test(\App\Livewire\PostEditor::class, ['post' => $post])
+            ->test(PostEditor::class, ['post' => $post])
             ->call('startEditing')
             ->set('form.series', 'New Series')
             ->set('form.seriesPart', 5)

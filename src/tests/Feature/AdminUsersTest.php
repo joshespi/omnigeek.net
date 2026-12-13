@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Livewire\AdminUsers;
-use App\Models\Invite;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;

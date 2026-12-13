@@ -23,9 +23,9 @@ return new class extends Migration
             ->get(['id', 'media_path', 'media_type'])
             ->each(function ($row) {
                 DB::table('post_media')->insert([
-                    'post_id'    => $row->id,
-                    'path'       => $row->media_path,
-                    'type'       => $row->media_type ?? 'image',
+                    'post_id' => $row->id,
+                    'path' => $row->media_path,
+                    'type' => $row->media_type ?? 'image',
                     'sort_order' => 0,
                     'created_at' => now(),
                     'updated_at' => now(),

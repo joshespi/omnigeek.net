@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
 
 class SubscriptionFactory extends Factory
 {
@@ -10,7 +11,7 @@ class SubscriptionFactory extends Factory
     {
         return [
             'email' => fake()->unique()->safeEmail(),
-            'token' => \Illuminate\Support\Str::random(48),
+            'token' => Str::random(48),
             'confirmed_at' => null,
             'channel' => 'email',
             'frequency' => 'instant',

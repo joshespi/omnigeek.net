@@ -28,10 +28,10 @@ class GeekProfile extends Component
         return view('livewire.geek-profile', [
             'posts' => $this->user->posts()->withCardRelations()->published()->latestForFeed()->paginate(15),
         ])->layout('layouts.app', [
-            'ogTitle'       => $this->user->name,
+            'ogTitle' => $this->user->name,
             'ogDescription' => $description,
-            'ogImage'       => $this->user->avatar_url,
-            'ogUrl'         => route('geeks.show', $this->user),
+            'ogImage' => $this->user->avatar_url,
+            'ogUrl' => route('geeks.show', $this->user),
         ]);
     }
 }

@@ -6,7 +6,6 @@ use App\Livewire\PostMediaEditor;
 use App\Models\Post;
 use App\Models\PostMedia;
 use App\Models\User;
-use App\Support\ImageProcessor;
 use App\Support\PostMediaHandler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
