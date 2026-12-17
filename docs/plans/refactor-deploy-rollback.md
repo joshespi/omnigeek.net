@@ -2,31 +2,64 @@
 
 # Refactor: deploy rollback decision
 
-## Replace the DEPLOY STATUS log parsing with a structured exit code
+## Verify the deploy-app exit-code contract on the server
 
-**Why**: The CI deploy job decides whether to roll back by tee-ing the ssh output to a log and parsing the `DEPLOY STATUS:` line with `scripts/ci/rollback_decision.sh`. This is a text protocol that runs across two scripts and a server wrapper (`/usr/local/bin/deploy-app`) that this repo does not own. It also needs a full checkout on the self-hosted runner just to run that one script.
+**Why**: CI now trusts deploy.sh's exit codes to decide on rollback: 3 ("failed before activation, old release still live") skips it, 4 ("failed after activation started") forces it. That only works if `/usr/local/bin/deploy-app` on the server (outside this repo) exits with deploy.sh's exit status and `ssh` passes it back.
+
+**Where**: `/usr/local/bin/deploy-app` on the server; the wrapper-contract comment above the `Deploy` step in `.github/workflows/ci.yml`, deploy job.
+
+**Proposed approach**: Read `deploy-app` and confirm it returns deploy.sh's exit code unchanged (0 / 3 / 4) and passes its output through. If it does, change the ci.yml comment from "assumed, pending verification on the server" to confirmed. If it does not, fix the wrapper first. Until then, codes other than 3 and 4 fall back to the `DEPLOY STATUS:` parser, but a wrapper that returns 3 for some other reason would skip a needed rollback.
+
+**Door**: two-way (reading a file, editing a comment). Changing `deploy-app` itself is a server change outside the repo.
+
+**Risks / open questions**: none beyond the check itself.
+
+**Suggested scope**: verification and the ci.yml comment only.
+
+## Retire the DEPLOY STATUS log parser (contract step)
+
+**Why**: CI now has two channels for the rollback decision: the exit code (0 / 3 / 4) and the `DEPLOY STATUS:` line parsed by `scripts/ci/rollback_decision.sh`. The parser stays only as a safety net until the exit codes are proven. Without a tracked removal step, the dual-channel logic (log tee, decision script, checkout, precedence rule) becomes permanent.
 
 **Where**:
-- `scripts/deploy.sh`: `on_exit` prints the status line. The state vars are `STATE_ACTIVE`, `STATE_CURRENT` and `STATE_RESULT`.
-- `.github/workflows/ci.yml`, deploy job: the `Deploy` step (tee to `$RUNNER_TEMP/deploy.log`), the `Decide whether to roll back` step, the rollback step's `if:`, and the `actions/checkout` added only for the decision script.
+- `.github/workflows/ci.yml`, deploy job: the `tee` to `$RUNNER_TEMP/deploy.log` in the `Deploy` step, the `actions/checkout` step (only needed for the decision script), the `Decide whether to roll back` step, and the rollback step's `if:`.
 - `scripts/ci/rollback_decision.sh` and `scripts/tests/rollback_decision_test.sh`.
-- `/usr/local/bin/deploy-app` on the server, outside the repo. It must propagate deploy.sh's exit code through ssh.
+- `docs/spec.md`, CI section (rollback rules).
 
 **Proposed approach**:
-1. First, confirm on the server that `deploy-app` exits with deploy.sh's exit status, and that `ssh` passes it back. Write the confirmed contract into the ci.yml comment.
-2. In `on_exit`, map the outcome to distinct codes. For example: 0 means ok, 3 means failed before activation (`active=none`), and any other non-zero means failed after activation or unknown. Keep printing the status line.
-3. Expand/contract: CI first uses the exit code when it is 0 or 3, and falls back to `rollback_decision.sh` otherwise. After several real deploys behave correctly, remove the log tee, the decision script, its test and the extra checkout.
-4. Alternative to weigh: deploy.sh rolls itself back on a post-activation health failure. `health_failed` already prints rollback steps. That would move the decision onto the server entirely.
+1. Trigger: the deploy-app verification section above is done, and several real deploys (including at least one failed one) produced the expected code.
+2. Replace the decision step with an inline condition on the saved code, e.g. roll back when `steps.deploy.outputs.exit_code != '3'` (0 never reaches a failure step). Codes other than 3 and 4 (ssh 255, wrapper errors) then roll back, as they do today when no status line is found.
+3. Delete the checkout, the decision script and its test. Keep printing the status line in `deploy.sh` for humans reading the log; decide whether to keep the `tee`.
+4. Update the spec's CI rollback rules.
 
 **Door**: one-way.
-- **Hits**: every production deploy, and the rollback behaviour when a deploy fails.
-- **Worst case**: a post-activation failure is classified as pre-activation. CI then skips the rollback and a broken release stays live. You would notice `/up` failing and site errors.
-- **Way back**: `git revert` restores the CI logic. A deploy that already went wrong needs a manual rollback (and a db restore from `backups/pre-deploy-*.sql.gz` if migrations ran).
-- **Make it two-way**: step 3, the expand/contract approach. Keep the status-line parser as the fallback until the exit codes are proven in production.
+- **Hits**: every production deploy's rollback decision.
+- **Worst case**: a failure is misclassified, CI skips a needed rollback and a broken release stays live. You would notice `/up` failing and site errors.
+- **Way back**: `git revert` restores the parser. A deploy that already went wrong needs a manual rollback (and a db restore from `backups/pre-deploy-*.sql.gz` if migrations ran).
+- **Make it two-way**: do not start until the trigger in step 1 is met; that is the expand/contract safety.
 
 **Risks / open questions**:
-- Does `deploy-app` pass through exit codes and stdout today? The ci.yml comment marks this as "assumed".
-- Can an exit code from `set -e` collide with 3? Pick a code that deploy.sh's commands can't produce, or set it explicitly in `on_exit`.
-- Should the state file (`DEPLOY_STATE_FILE`) stay as an operator aid? `scripts/tests/deploy_test.sh` asserts on it.
+- How many real deploys count as "proven"?
+- A deploy that dies mid-ssh with code 255 after activation: today the status line is missing and CI rolls back; the inline rule must keep that.
 
-**Suggested scope**: in scope are deploy.sh `on_exit` exit codes, the ci.yml deploy job, the decision script and its test, and the related tests in `scripts/tests/deploy_test.sh`. Out of scope are changes to `deploy-app` itself (beyond verifying it) and changes to the deploy stages.
+**Suggested scope**: in scope are the ci.yml deploy job, the decision script and its test, and the spec. Out of scope are deploy.sh's exit codes (already done) and `deploy-app`.
+
+## Alternative to weigh: deploy.sh rolls itself back
+
+**Why**: The rollback decision could live on the server instead of in CI. `health_failed` in `scripts/deploy.sh` already prints the rollback command; running it there would remove the cross-machine protocol entirely.
+
+**Where**: `scripts/deploy.sh` (`health_failed`, `on_exit`); the rollback step in `.github/workflows/ci.yml`; `/usr/local/bin/deploy-app rollback` on the server.
+
+**Proposed approach**: On a post-activation failure (exit 4), have deploy.sh redeploy `OLD_SHA` with `--no-backup` and report whether that worked. CI would then only report, not decide. Compare against the retire-the-parser section above and pick one.
+
+**Door**: one-way.
+- **Hits**: every failed production deploy.
+- **Worst case**: the self-rollback itself fails or loops, leaving the site down with no CI fallback.
+- **Way back**: `git revert`; manual rollback on the server.
+- **Make it two-way**: put it behind an env flag (off by default) and keep the CI rollback until it is proven.
+
+**Risks / open questions**:
+- A self-rollback after a migration still leaves the new schema; is code-only rollback safe for this app?
+- Recursion: the rollback run must not trigger another self-rollback.
+- Lock: the rollback runs while this deploy holds the lock.
+
+**Suggested scope**: a decision between this and the CI-side approach, then the chosen implementation. Out of scope: DB restore automation.

@@ -21,7 +21,11 @@ set -euo pipefail
 #   current=  stage in progress, or the one that failed
 #   active=   none (old containers untouched) | unknown (compose up started, not confirmed)
 #             | new (compose up succeeded; the new release is serving)
-#   result=   running | ok | failed;  exit= exit status
+#   result=   running | ok | failed;  exit= final exit status (the script's own exit code)
+# Exit code contract for CI: 0 = deployed; 3 = failed before activation (active=none, old release
+# still live, includes usage errors); 4 = failed after activation started (active=unknown|new).
+# on_exit maps every failure to 3 or 4, so any other code came from ssh or the wrapper, not here.
+readonly EXIT_PRE_ACTIVATION=3 EXIT_POST_ACTIVATION=4
 STATE_FILE="${DEPLOY_STATE_FILE:-/tmp/omnigeek-deploy.state}"
 LOCK_FILE="${DEPLOY_LOCK_FILE:-/tmp/omnigeek-deploy.lock}"
 STATE_STAGES="" STATE_CURRENT="" STATE_ACTIVE=none OLD_SHA="" NEW_SHA="" STATE_RESULT=running STATE_EXIT=""
@@ -51,25 +55,32 @@ run_stage() {
 }
 on_exit() {
     local status=$?
+    if (( status != 0 )); then
+        if [[ "$STATE_ACTIVE" == none ]]; then status=$EXIT_PRE_ACTIVATION; else status=$EXIT_POST_ACTIVATION; fi
+    fi
     STATE_EXIT=$status
     if (( status == 0 )); then STATE_RESULT=ok; else STATE_RESULT=failed; fi
-    write_state
-    echo "DEPLOY STATUS: result=$STATE_RESULT exit=$status active=$STATE_ACTIVE failed_stage=${STATE_CURRENT:-none} stages=${STATE_STAGES# } state=$STATE_FILE" >&2
+    local state_ref="$STATE_FILE"
+    if (( STATE_OWNED )); then write_state; else state_ref=none; fi
+    echo "DEPLOY STATUS: result=$STATE_RESULT exit=$status active=$STATE_ACTIVE failed_stage=${STATE_CURRENT:-none} stages=${STATE_STAGES# } state=$state_ref" >&2
     exit "$status"
 }
 
 # Two deploys at once would race on git, compose and migrations. Wait up to 10 minutes.
 # The state file belongs to whichever deploy holds the lock, so a deploy that is still waiting
-# (or gives up waiting) must not write it.
+# (or gives up waiting) must not write it: on_exit skips write_state until STATE_OWNED=1.
+# A lock timeout exits through on_exit with active=none, so CI reads it as exit 3 and does not
+# roll back the deploy that holds the lock.
+STATE_OWNED=0
+trap on_exit EXIT
+STATE_CURRENT=lock
 exec 9>"$LOCK_FILE"
 if ! flock -w 600 9; then
     echo "ERROR: another deploy is still running; $STATE_FILE left untouched" >&2
-    # Nothing was touched, so tell CI not to roll back the deploy that holds the lock.
-    echo "DEPLOY STATUS: result=failed exit=1 active=none failed_stage=lock stages= state=none" >&2
     exit 1
 fi
-trap on_exit EXIT
-STATE_STAGES=" lock"; write_state
+STATE_OWNED=1
+STATE_CURRENT="" STATE_STAGES=" lock"; write_state
 
 PULL=1 BACKUP=1
 

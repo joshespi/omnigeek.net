@@ -131,18 +131,20 @@ Sources: `src/routes`, `src/app`, `src/tests/Feature/*`, `scripts/deploy.sh`, `.
     - a `v*` tag is pushed and its commit is on main (otherwise the gate fails), or
     - a push to main has a merged PR associated with the commit that carries the `deploy` label. A label on any other PR does not count.
   - Both paths pass the exact commit SHA (`GITHUB_SHA`) as the deploy ref.
-  - Deploy runs on the self-hosted runner, one at a time, as one SSH call: `omnigeek <sha>`, with output captured to a log.
-  - Rollback is conditional. On failure, `scripts/ci/rollback_decision.sh` reads the last line starting with `DEPLOY STATUS: ` in the log (indented or prefixed lines, such as dumped app logs, are ignored):
+  - Deploy runs on the self-hosted runner, one at a time, as one SSH call: `omnigeek <sha>`, with output captured to a log and the exit code saved.
+  - Rollback is conditional. On failure, `scripts/ci/rollback_decision.sh` reads the deploy exit code and the last line starting with `DEPLOY STATUS: ` in the log (indented or prefixed lines, such as dumped app logs, are ignored):
+    - exit code 4 (failed after activation started): roll back.
+    - exit code 3 (failed before activation): no rollback. If a status line says `active=` something other than `none`, the status line decides (rules below).
     - `result=ok`: no rollback.
     - `result=failed` with `active=none` (failed before the new release went live, including a lock timeout): no rollback.
-    - anything else, including no status line (old wrapper, ssh died) or a failed decision step: roll back with `omnigeek rollback`.
+    - anything else, including no status line without exit code 3 or 4 (old wrapper, ssh died) or a failed decision step: roll back with `omnigeek rollback`.
 - **Deploy wrapper** `/usr/local/bin/deploy-app` (on the server, outside the repo). **Contract unverified.** The repo assumes it:
   - accepts `omnigeek <ref>` and runs `scripts/deploy.sh` with `DEPLOY_REF=<ref>`;
   - accepts `omnigeek rollback` and redeploys the previous code (code only, no DB restore);
-  - returns non-zero when the deploy fails;
-  - passes `deploy.sh` stdout/stderr through ssh, including the `DEPLOY STATUS:` line. Without it CI cannot tell where the deploy failed and rolls back.
+  - exits with `deploy.sh`'s exit code unchanged (0 / 3 / 4, see below);
+  - passes `deploy.sh` stdout/stderr through ssh, including the `DEPLOY STATUS:` line. Without the line or exit code 3 or 4, CI cannot tell where the deploy failed and rolls back.
 - **`scripts/deploy.sh`**:
-  - One deploy at a time (lock on `DEPLOY_LOCK_FILE`, default `/tmp/omnigeek-deploy.lock`; waits up to 10 min). If the wait times out it exits non-zero, leaves the state file untouched (it belongs to the deploy holding the lock), and prints `DEPLOY STATUS: result=failed … active=none failed_stage=lock` so CI does not roll back.
+  - One deploy at a time (lock on `DEPLOY_LOCK_FILE`, default `/tmp/omnigeek-deploy.lock`; waits up to 10 min). If the wait times out it exits 3, leaves the state file untouched (it belongs to the deploy holding the lock), and prints `DEPLOY STATUS: result=failed … active=none failed_stage=lock` so CI does not roll back.
   - Refuses to run without `.env` or with hand-edited tracked files.
   - `DEPLOY_REF` checks out that exact ref (detached HEAD). Without it, fast-forwards to `origin/main`.
   - Records stage state as it goes to `DEPLOY_STATE_FILE` (default `/tmp/omnigeek-deploy.state`), rewritten after every stage as `key=value` lines:
@@ -150,12 +152,13 @@ Sources: `src/routes`, `src/app`, `src/tests/Feature/*`, `scripts/deploy.sh`, `.
     - `result`: `running`, `ok` or `failed`;
     - `active`: `none` (old containers untouched), `unknown` (compose up started, not confirmed), `new` (compose up succeeded, new release serving).
   - On exit it prints `DEPLOY STATUS: result=… exit=… active=… failed_stage=… stages=… state=…` to stderr.
+  - Exit codes: `0` deployed; `3` failed before activation (`active=none`, old release still live; includes usage errors, missing `.env` and lock timeout); `4` failed after activation started (`active=unknown` or `new`), whatever the failing command returned. Any other code came from ssh or the wrapper, not `deploy.sh`.
   - Backup before migrate: dumps the DB to `backups/pre-deploy-*.sql.gz`, keeps the 10 newest.
     - If DB status can't be read or the dump fails, the partial file is removed and the deploy aborts before any build or migration.
     - Skipped when the `db` service isn't running (first deploy) or with `--no-backup`.
   - Then rebuild and recreate containers, migrate, refresh caches, check `/up` through nginx (5 retries).
   - Then prune stage (`docker image prune -f`) after the health check. A prune failure only warns, so CI does not roll back a healthy release.
-  - Health check failure: exits non-zero and prints the manual rollback command (`DEPLOY_REF=<old> bash scripts/deploy.sh --no-backup`). CI rolls back automatically per the rule in CI above (the failure leaves `active=new`).
+  - Health check failure: exits 4 and prints the manual rollback command (`DEPLOY_REF=<old> bash scripts/deploy.sh --no-backup`). CI rolls back automatically per the rule in CI above (the failure leaves `active=new`).
 - **Rollback path**: code rollback is automated (CI) or manual (printed command). A broken migration needs a manual restore from the newest pre-deploy dump.
 
 ## Out of scope
