@@ -1,4 +1,4 @@
-<nav aria-label="{{ __('Pagination') }}" class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+<nav aria-label="{{ __('Pagination Navigation') }}" class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
     <p class="text-sm text-editorial-muted">
         {{ __('Page :page of :total', ['page' => $paginator->currentPage(), 'total' => $paginator->lastPage()]) }}
     </p>
