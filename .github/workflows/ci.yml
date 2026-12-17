@@ -138,25 +138,33 @@ jobs:
       REF: ${{ needs.gate.outputs.ref }}
       DEPLOY_SSH: ssh -i /home/runner/.ssh/deploy -o BatchMode=yes joshe@192.168.86.42
     steps:
-      # Only for scripts/ci/rollback_decision.sh; the server pulls its own code.
+      # Only for scripts/ci/rollback_decision.sh; the server pulls its own code. Runs first so a
+      # checkout failure stops the deploy instead of forcing a rollback after it.
       - uses: actions/checkout@v7
 
       # deploy-app on the server runs scripts/deploy.sh with DEPLOY_REF=$REF,
       # which dumps the db, migrates, and ends with a /up health check.
-      # Wrapper contract (assumed): deploy-app must return non-zero when deploy.sh fails
-      # (the rollback steps only run on failure()) and must pass through deploy.sh's output,
-      # including the "DEPLOY STATUS:" line it prints on exit.
+      # Wrapper contract (assumed, pending verification on the server): deploy-app passes
+      # through deploy.sh's exit code and output. Codes: see the header of scripts/deploy.sh.
+      # The exit code is saved for the decision step.
       - name: Deploy
+        id: deploy
         shell: bash
         run: |
+          set +e
           $DEPLOY_SSH "omnigeek $REF" 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+          rc=${PIPESTATUS[0]}
+          echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+          exit "$rc"
 
-      # Skips rollback only when the status line proves the deploy succeeded or failed
-      # before the new release went live (active=none); otherwise rolls back.
+      # Rules: see the header of scripts/ci/rollback_decision.sh.
       - name: Decide whether to roll back
         id: rollback_decision
         if: failure()
-        run: bash scripts/ci/rollback_decision.sh "$RUNNER_TEMP/deploy.log"
+        shell: bash
+        env:
+          DEPLOY_EXIT_CODE: ${{ steps.deploy.outputs.exit_code }}
+        run: bash scripts/ci/rollback_decision.sh "$RUNNER_TEMP/deploy.log" "$DEPLOY_EXIT_CODE"
 
       # Code-only rollback. A broken migration still needs a manual restore
       # from backups/pre-deploy-*.sql.gz on the server.

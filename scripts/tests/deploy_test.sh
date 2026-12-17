@@ -27,7 +27,8 @@ case "$*" in
         [[ -n "${STUB_DUMP_FAIL:-}" ]] && exit 1
         echo "-- dump complete" ;;
     "compose port nginx 80") echo "0.0.0.0:8084" ;;
-    "compose up "*) [[ -n "${STUB_UP_FAIL:-}" ]] && exit 1 ;;
+    "compose exec -T app php artisan migrate"*) exit "${STUB_MIGRATE_EXIT:-0}" ;;
+    "compose up "*) exit "${STUB_UP_FAIL:-0}" ;;
     "image prune "*) [[ -n "${STUB_PRUNE_FAIL:-}" ]] && exit 1 ;;
 esac
 exit 0
@@ -98,9 +99,10 @@ origin_commit() {
 
 # run_deploy [env assignments...]: runs deploy.sh with stubs first on PATH. DEPLOY_ARGS defaults to
 # --no-pull (setup_case resets it); the pull cases set DEPLOY_ARGS=() to exercise stage_fetch.
+# The caller's assignments come last, so a case can override the defaults (e.g. DEPLOY_LOCK_FILE).
 DEPLOY_ARGS=(--no-pull)
 run_deploy() {
-    env "$@" PATH="$CDIR/bin:$PATH" STUB_LOG="$LOG" DEPLOY_STATE_FILE="$STATE" DEPLOY_LOCK_FILE="$CDIR/deploy.lock" \
+    env PATH="$CDIR/bin:$PATH" STUB_LOG="$LOG" DEPLOY_STATE_FILE="$STATE" DEPLOY_LOCK_FILE="$CDIR/deploy.lock" "$@" \
         bash "$REPO/scripts/deploy.sh" ${DEPLOY_ARGS[@]+"${DEPLOY_ARGS[@]}"} > "$CDIR/out.log" 2>&1
     RC=$?
 }
@@ -140,37 +142,50 @@ setup_case lock_contention
 # The running deploy owns the state file; a deploy that loses the lock race must leave it alone.
 printf 'result=running\ncurrent=migrate\n' > "$STATE"
 run_deploy STUB_FLOCK_FAIL=1
-expect_eq exit "$RC" 1
+expect_eq exit "$RC" 3
 expect_eq result "$(state result)" running
 expect_eq current "$(state current)" migrate
 expect_called "flock -w 600 9"
 expect_not_called "docker"
 # CI must read this as "nothing went live", so it does not roll back the deploy holding the lock.
-if grep -q "^DEPLOY STATUS: result=failed exit=1 active=none failed_stage=lock " "$CDIR/out.log"; then ok; else fail "missing lock-timeout DEPLOY STATUS line"; fi
+if grep -q "^DEPLOY STATUS: result=failed exit=3 active=none failed_stage=lock " "$CDIR/out.log"; then ok; else fail "missing lock-timeout DEPLOY STATUS line"; fi
+# It never owned the state file, so the status line must not point at it.
+if grep -q "^DEPLOY STATUS: .* state=none$" "$CDIR/out.log"; then ok; else fail "lock-timeout status line should end state=none"; fi
+done_case
+
+setup_case lock_file_unwritable
+# Opening the lock file fails (its directory does not exist): nothing was touched, so exit 3 and
+# no state file is written.
+run_deploy DEPLOY_LOCK_FILE="$CDIR/missing-dir/deploy.lock"
+expect_eq exit "$RC" 3
+expect_not_called "flock"
+expect_not_called "docker"
+if [[ -e "$STATE" ]]; then fail "state file written without the lock"; else ok; fi
+if grep -q "^DEPLOY STATUS: result=failed exit=3 active=none failed_stage=lock .* state=none$" "$CDIR/out.log"; then ok; else fail "missing lock-open-failure DEPLOY STATUS line"; fi
 done_case
 
 setup_case service_discovery_failure
 run_deploy STUB_PS_FAIL=1
-expect_eq exit "$RC" 1
+expect_eq exit "$RC" 3
 expect_eq current "$(state current)" backup
 expect_eq active "$(state active)" none
 expect_eq stages "$(state stages)" "lock preflight fetch"
 expect_called "docker compose ps --status running --services"
 expect_not_called "docker compose exec -T db"
 expect_not_called "docker compose up"
-expect_status_line failed 1
+expect_status_line failed 3
 done_case
 
 setup_case partial_dump_failure
 run_deploy STUB_DUMP_FAIL=1
-expect_eq exit "$RC" 1
+expect_eq exit "$RC" 3
 expect_eq current "$(state current)" backup
 expect_eq active "$(state active)" none
 expect_called "docker compose exec -T db"
 expect_not_called "docker compose up"
 expect_not_called "artisan migrate"
 no_backup_files
-expect_status_line failed 1
+expect_status_line failed 3
 done_case
 
 setup_case backup_before_migration
@@ -223,7 +238,7 @@ done_case
 
 setup_case health_exhausted
 run_deploy STUB_CURL_FAILS=99
-expect_eq exit "$RC" 1
+expect_eq exit "$RC" 4
 expect_eq result "$(state result)" failed
 expect_eq current "$(state current)" health
 expect_eq active "$(state active)" new
@@ -232,15 +247,65 @@ expect_eq curl_calls "$(count_calls curl)" 6
 expect_called "docker compose logs --tail 50 app"
 expect_not_called "docker image prune"
 if grep -q "To roll back code:  DEPLOY_REF=$(git -C "$REPO" rev-parse HEAD) bash scripts/deploy.sh --no-backup" "$CDIR/out.log"; then ok; else fail "rollback hint missing"; fi
-expect_status_line failed 1
+expect_status_line failed 4
 done_case
 
 setup_case compose_up_failure
 run_deploy STUB_UP_FAIL=1
-expect_eq exit "$RC" 1
+expect_eq exit "$RC" 4
 expect_eq current "$(state current)" build
 expect_eq active "$(state active)" unknown
 expect_not_called "artisan migrate"
+expect_status_line failed 4
+done_case
+
+# --- exit code contract: 0 ok, 3 pre-activation, 4 post-activation (whatever the raw code) -----------
+
+setup_case exit_usage_error
+DEPLOY_ARGS=(--bogus)
+run_deploy
+expect_eq exit "$RC" 3
+expect_eq active "$(state active)" none
+expect_eq exit_state "$(state exit)" 3
+expect_not_called "docker"
+expect_status_line failed 3
+done_case
+
+setup_case exit_missing_env
+rm -f "$REPO/.env"
+run_deploy
+expect_eq exit "$RC" 3
+expect_eq exit_state "$(state exit)" 3
+expect_status_line failed 3
+done_case
+
+# Post-activation failure: always 4, and the state file carries the final code.
+setup_case exit_post_activation_failure
+run_deploy STUB_CURL_FAILS=99
+expect_eq exit "$RC" 4
+expect_eq active "$(state active)" new
+expect_eq exit_state "$(state exit)" 4
+expect_status_line failed 4
+done_case
+
+# A post-activation command that fails with 3 must not look like a pre-activation failure.
+setup_case exit_remap_post_activation_3
+run_deploy STUB_MIGRATE_EXIT=3
+expect_eq exit "$RC" 4
+expect_eq active "$(state active)" new
+expect_eq current "$(state current)" migrate
+expect_eq exit_state "$(state exit)" 4
+expect_status_line failed 4
+done_case
+
+# Same while activation is unconfirmed: compose up itself fails with 3.
+setup_case exit_remap_compose_up_3
+run_deploy STUB_UP_FAIL=3
+expect_eq exit "$RC" 4
+expect_eq active "$(state active)" unknown
+expect_eq current "$(state current)" build
+expect_eq exit_state "$(state exit)" 4
+expect_status_line failed 4
 done_case
 
 # --- cases that really pull (no --no-pull): local bare repo as origin ------------------------------
@@ -318,7 +383,7 @@ origin_commit VERSION 2 > /dev/null
 echo "# hand edit" >> "$REPO/.gitignore"
 DEPLOY_ARGS=()
 run_deploy
-expect_eq exit "$RC" 1
+expect_eq exit "$RC" 3
 expect_eq current "$(state current)" fetch
 expect_eq stages "$(state stages)" "lock preflight"
 expect_eq active "$(state active)" none
@@ -326,7 +391,7 @@ expect_eq head "$(git -C "$REPO" rev-parse HEAD)" "$OLD"
 expect_not_called "docker"
 if grep -q "tracked files were edited on this server" "$CDIR/out.log"; then ok; else fail "dirty-tree error missing"; fi
 if grep -q "hand edit" "$REPO/.gitignore"; then ok; else fail "hand edit was lost"; fi
-expect_status_line failed 1
+expect_status_line failed 3
 done_case
 
 # An untracked file (like .env or db_data) is fine.
