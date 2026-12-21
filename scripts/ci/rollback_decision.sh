@@ -12,7 +12,10 @@
 # Any code other than 3 or 4 (ssh 255, wrapper errors) did not come from deploy.sh, so the status
 # line decides.
 # A status line with active other than none overrides exit code 3: the exit-code contract through
-# deploy-app is not yet verified, so a stray 3 must not leave a live release in place.
+# deploy-app is assumed, not checked against the server, so the status line stays as a permanent
+# cross-check and a stray 3 must not leave a live release in place. This only works when the line
+# reaches CI: a stray 3 with no status line still skips the rollback. Exit code 4 is not
+# cross-checked: it always rolls back (fails safe).
 # Only a line that starts with "DEPLOY STATUS: " counts, so app logs dumped into the same output
 # (prefixed "app-1  | " by compose) cannot spoof it.
 # Usage: rollback_decision.sh <deploy-log> [deploy-exit-code]

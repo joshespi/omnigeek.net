@@ -144,8 +144,9 @@ jobs:
 
       # deploy-app on the server runs scripts/deploy.sh with DEPLOY_REF=$REF,
       # which dumps the db, migrates, and ends with a /up health check.
-      # Wrapper contract (assumed, pending verification on the server): deploy-app passes
-      # through deploy.sh's exit code and output. Codes: see the header of scripts/deploy.sh.
+      # Wrapper contract (assumed, not checked against the server): deploy-app passes
+      # through deploy.sh's exit code and output. Codes: see the header of scripts/deploy.sh;
+      # how the DEPLOY STATUS line cross-checks them: see scripts/ci/rollback_decision.sh.
       # The exit code is saved for the decision step.
       - name: Deploy
         id: deploy
