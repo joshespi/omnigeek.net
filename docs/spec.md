@@ -138,7 +138,7 @@ Sources: `src/routes`, `src/app`, `src/tests/Feature/*`, `scripts/deploy.sh`, `.
     - `result=ok`: no rollback.
     - `result=failed` with `active=none` (failed before the new release went live, including a lock timeout): no rollback.
     - anything else, including no status line without exit code 3 or 4 (old wrapper, ssh died) or a failed decision step: roll back with `omnigeek rollback`.
-- **Deploy wrapper** `/usr/local/bin/deploy-app` (on the server, outside the repo). **Contract unverified.** The repo assumes it:
+- **Deploy wrapper** `/usr/local/bin/deploy-app` (on the server, outside the repo). **Contract assumed, not checked against the server.** The `DEPLOY STATUS:` line is kept permanently as a cross-check on the exit code: when the line reaches CI, it overrides a stray exit code 3. It does not catch a wrong 3 with no status line (no rollback), a wrong 0 (the decision step never runs), or a wrong 4 (exit code 4 always rolls back, even if the line says `result=ok`). The repo assumes the wrapper:
   - accepts `omnigeek <ref>` and runs `scripts/deploy.sh` with `DEPLOY_REF=<ref>`;
   - accepts `omnigeek rollback` and redeploys the previous code (code only, no DB restore);
   - exits with `deploy.sh`'s exit code unchanged (0 / 3 / 4, see below);
