@@ -126,7 +126,7 @@ jobs:
         run: bash scripts/ci/should_deploy.sh
 
   deploy:
-    name: Deploy to core-services
+    name: Deploy to apps
     needs: [test, docker-build, compose-smoke, gate]
     if: needs.gate.outputs.deploy == 'true'
     runs-on: [self-hosted, homelab]
@@ -136,7 +136,7 @@ jobs:
       cancel-in-progress: false
     env:
       REF: ${{ needs.gate.outputs.ref }}
-      DEPLOY_SSH: ssh -i /home/runner/.ssh/deploy -o BatchMode=yes joshe@192.168.86.42
+      DEPLOY_SSH: ssh -i /home/runner/.ssh/deploy -o BatchMode=yes joshe@apps
     steps:
       # Only for scripts/ci/rollback_decision.sh; the server pulls its own code. Runs first so a
       # checkout failure stops the deploy instead of forcing a rollback after it.
