@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-23
+
+### Changed
+
+- Deploys and the nginx proxy config now target the `apps` container, replacing `core-services`.
+
+### Security
+
+- Updated `league/commonmark` to 2.11.2 to fix a memory exhaustion advisory (GHSA-3jp3-hwvj-8g9p).
+
 ## [1.1.3] - 2026-12-19
 
 ### Changed
@@ -53,7 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Changes before 1.1.0 are not listed here; see the git log.
 
-[Unreleased]: https://github.com/joshespi/omnigeek.net/compare/v1.1.3...HEAD
+[Unreleased]: https://github.com/joshespi/omnigeek.net/compare/v1.1.4...HEAD
+[1.1.4]: https://github.com/joshespi/omnigeek.net/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/joshespi/omnigeek.net/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/joshespi/omnigeek.net/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/joshespi/omnigeek.net/compare/v1.1.0...v1.1.1
