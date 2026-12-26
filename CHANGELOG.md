@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-26
+
+### Changed
+
+- CI now uses current major versions of the Node and Docker actions, which run on Node.js 24.
+
+### Security
+
+- Updated `nesbot/carbon` to 3.17.0 to fix two CPU exhaustion advisories (GHSA-5cvh-686p-h46c, GHSA-3hfg-7jjg-93f8).
+
 ## [1.1.5] - 2026-12-26
 
 ### Changed
@@ -73,7 +83,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Changes before 1.1.0 are not listed here; see the git log.
 
-[Unreleased]: https://github.com/joshespi/omnigeek.net/compare/v1.1.5...HEAD
+[Unreleased]: https://github.com/joshespi/omnigeek.net/compare/v1.1.6...HEAD
+[1.1.6]: https://github.com/joshespi/omnigeek.net/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/joshespi/omnigeek.net/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/joshespi/omnigeek.net/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/joshespi/omnigeek.net/compare/v1.1.2...v1.1.3
