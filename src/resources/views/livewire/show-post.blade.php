@@ -36,12 +36,9 @@
             <a href="{{ route('home') }}" wire:navigate class="site-link text-sm font-medium">Back to feed</a>
             <x-post-categories :post="$post" class="mt-6" />
             @if ($series)
-                {{-- Series kicker: tells a reader landing mid-series where this post sits before they start reading. --}}
-                <a href="{{ route('series.show', $series['series']) }}" wire:navigate
-                    class="mt-4 inline-flex items-center gap-2 rounded-full border border-editorial-border bg-editorial-elevated px-3 py-1 text-sm font-semibold text-editorial-accent hover:underline">
-                    <x-series-icon class="w-4 h-4 shrink-0" />
-                    <span>{{ $series['position'] }} of {{ $series['total'] }} in {{ $series['series']->name }}</span>
-                </a>
+                {{-- Series banner: tells a reader landing mid-series where this post sits before they start reading. --}}
+                <x-series-banner :series="$series['series']" :position="$series['position']" :total="$series['total']"
+                    class="series-panel mb-6 mt-5 transition-colors hover:border-editorial-accent" />
             @endif
             <h1 class="mt-3 font-display text-3xl font-bold leading-tight tracking-tight text-editorial-heading [overflow-wrap:anywhere] sm:text-5xl lg:text-[3.5rem]">
                 {{ $post->displayTitle() }}
@@ -90,6 +87,10 @@
         @endif
 
         <footer class="mt-9 border-t border-editorial-border pt-5">
+            @if ($series)
+                @include('partials.post-series', array_merge($series, ['current' => $post]))
+            @endif
+
             @if ($post->tags->isNotEmpty())
                 <ul aria-label="Tags" class="flex flex-wrap gap-2">
                     @foreach ($post->tags as $tag)
@@ -100,10 +101,6 @@
 
             @if ($post->view_count > 0)
                 <p class="mt-3 text-sm text-editorial-muted">{{ number_format($post->view_count) }} {{ Str::plural('view', $post->view_count) }}</p>
-            @endif
-
-            @if ($series)
-                @include('partials.post-series', array_merge($series, ['current' => $post]))
             @endif
 
             @include('partials.post-share', ['post' => $post])

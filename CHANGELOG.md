@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.5] - 2026-12-26
+
+### Changed
+
+- Posts in a series now show a full-width series banner above the title, with the cover, part number and series name, replacing the small pill. The series box at the end of a post matches it, sits above the tags, and makes the next part a filled button.
+
+### Fixed
+
+- The home feed now shows 18 posts per page, plus the featured post on page one, so a full page no longer ends with a gap in the grid on desktop or tablet.
+
 ## [1.1.4] - 2026-12-23
 
 ### Changed
@@ -63,7 +73,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Changes before 1.1.0 are not listed here; see the git log.
 
-[Unreleased]: https://github.com/joshespi/omnigeek.net/compare/v1.1.4...HEAD
+[Unreleased]: https://github.com/joshespi/omnigeek.net/compare/v1.1.5...HEAD
+[1.1.5]: https://github.com/joshespi/omnigeek.net/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/joshespi/omnigeek.net/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/joshespi/omnigeek.net/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/joshespi/omnigeek.net/compare/v1.1.1...v1.1.2

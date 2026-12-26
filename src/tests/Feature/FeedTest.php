@@ -146,7 +146,7 @@ class FeedTest extends TestCase
     public function test_home_features_the_latest_published_main_post_only_on_page_one(): void
     {
         $author = User::factory()->create();
-        Post::factory()->for($author)->count(15)->create(['published_at' => now()->subDays(2)]);
+        Post::factory()->for($author)->count(19)->create(['published_at' => now()->subDays(2)]);
         $featured = Post::factory()->for($author)->create(['title' => 'Featured story', 'published_at' => now()->subDay()]);
         Post::factory()->for($author)->create(['title' => 'Scheduled story', 'published_at' => now()->addDay()]);
         Post::factory()->for($author)->create(['title' => 'A meme', 'feed' => PostFeed::Memes]);
@@ -164,6 +164,41 @@ class FeedTest extends TestCase
             ->assertSee('Page 2 of 2')
             ->assertDontSee('Featured story')
             ->assertDontSee('col-span-full', false);
+    }
+
+    public function test_home_page_one_fills_the_grid_below_the_featured_post(): void
+    {
+        $author = User::factory()->create();
+        $ids = Post::factory()->for($author)->count(19)->create()->pluck('id');
+
+        Livewire::test(Feed::class)
+            ->assertViewHas('posts', fn ($posts) => $posts->count() === 19 && ! $posts->hasPages());
+
+        $ids = $ids->merge(Post::factory()->for($author)->count(19)->create()->pluck('id'));
+        $seen = collect();
+
+        foreach ([1 => 19, 2 => 18, 3 => 1] as $page => $count) {
+            Livewire::withQueryParams(['page' => $page])->test(Feed::class)
+                ->assertViewHas('posts', function ($posts) use ($count, $seen) {
+                    $seen->push(...$posts->pluck('id'));
+
+                    return $posts->count() === $count && $posts->lastPage() === 3;
+                });
+        }
+
+        $this->assertEqualsCanonicalizing($ids->all(), $seen->all());
+    }
+
+    public function test_home_treats_an_invalid_page_as_page_one(): void
+    {
+        Post::factory()->count(20)->create();
+
+        foreach (['abc', '2x', -3] as $page) {
+            Livewire::test(Feed::class)
+                ->call('gotoPage', $page)
+                ->assertOk()
+                ->assertViewHas('posts', fn ($posts) => $posts->currentPage() === 1 && $posts->count() === 19);
+        }
     }
 
     public function test_guests_cannot_post(): void

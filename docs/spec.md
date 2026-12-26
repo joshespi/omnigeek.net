@@ -21,7 +21,7 @@ Sources: `src/routes`, `src/app`, `src/tests/Feature/*`, `scripts/deploy.sh`, `.
 
 - Home (`/`): main-feed posts. Memes (`/memes`): meme-feed posts. Also category, tag, author (`/geeks/{user}`), search, series feeds.
 - Ordering: `COALESCE(published_at, created_at)` newest first, then id descending.
-- Pagination: 15 per page on public feeds. Admin lists: posts 25, users 25, removal requests 20, activity log 50.
+- Pagination: 15 per page on public feeds. Home is the exception: 18 per page, plus the featured post on page one (19). Admin lists: posts 25, users 25, removal requests 20, activity log 50.
 - Lists show main-feed posts by default. A single post URL resolves whichever feed it is in.
 - Feed cards link to the post's series and show its saved part number when set.
 - Search: full-text on MariaDB, LIKE fallback on sqlite.

@@ -110,16 +110,51 @@ class SeriesTest extends TestCase
         $second = Post::factory()->inSeries($series, 7)->create(['title' => 'Middle']);
 
         Livewire::test(ShowPost::class, ['post' => $second])
-            ->assertSeeInOrder(['href="'.route('series.show', $series).'"', '<span>2 of 2 in Journal of Espi</span>', '<h1', 'Middle'], false);
+            ->assertSeeInOrder(['href="'.route('series.show', $series).'"', 'Series · Part 2 of 2', 'Journal of Espi', '<h1', 'Middle'], false);
     }
 
-    public function test_a_post_outside_a_series_has_no_series_kicker(): void
+    public function test_series_banner_shows_the_cover_only_when_the_series_has_one(): void
+    {
+        $series = Series::factory()->create(['cover_path' => 'series/cover.jpg']);
+        $post = Post::factory()->inSeries($series, 1)->create();
+
+        Livewire::test(ShowPost::class, ['post' => $post])
+            ->assertSee('src="'.$series->coverUrl().'"', false);
+
+        $series->update(['cover_path' => null]);
+
+        Livewire::test(ShowPost::class, ['post' => $post->fresh()])
+            ->assertSee('View series')
+            ->assertDontSee('series/cover.jpg');
+    }
+
+    public function test_series_box_links_only_to_neighbours_that_exist(): void
+    {
+        $series = Series::factory()->create();
+        $first = Post::factory()->inSeries($series, 1)->create();
+
+        Livewire::test(ShowPost::class, ['post' => $first])
+            ->assertDontSee('‹ Previous')
+            ->assertDontSee('Next ›');
+
+        $second = Post::factory()->inSeries($series, 2)->create();
+
+        Livewire::test(ShowPost::class, ['post' => $first])
+            ->assertDontSee('‹ Previous')
+            ->assertSee('Next ›');
+
+        Livewire::test(ShowPost::class, ['post' => $second])
+            ->assertSee('‹ Previous')
+            ->assertDontSee('Next ›');
+    }
+
+    public function test_a_post_outside_a_series_has_no_series_banner(): void
     {
         $post = Post::factory()->create(['title' => 'Standalone']);
 
         Livewire::test(ShowPost::class, ['post' => $post])
             ->assertViewHas('series', fn ($context) => $context === null)
-            ->assertDontSee(' in Journal')
+            ->assertDontSee('View series')
             ->assertDontSee('Part 1 of');
     }
 

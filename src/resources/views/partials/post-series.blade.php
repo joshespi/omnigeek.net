@@ -7,44 +7,35 @@
 
 <div
     x-data="{ open: false }"
-    class="mt-6 rounded-lg border border-editorial-border bg-editorial-elevated p-4"
+    class="series-panel mb-6"
 >
-    <div class="flex items-center justify-between gap-3">
-        <a href="{{ route('series.show', $series) }}" wire:navigate
-            class="inline-flex items-center gap-2 text-sm font-semibold text-editorial-accent hover:underline">
-            <x-series-icon class="w-4 h-4 shrink-0" />
-            <span>{{ $series->name }}</span>
-        </a>
-        <span class="text-xs text-editorial-muted whitespace-nowrap">Part {{ $position }} of {{ $total }}</span>
-    </div>
+    <x-series-banner :series="$series" :position="$position" :total="$total" />
 
-    {{-- Prev / next walk --}}
-    <div class="flex items-stretch gap-2 mt-3">
-        @if ($prev)
-            <a href="{{ route('posts.show', $prev) }}" wire:navigate
-                class="flex-1 group rounded-md bg-editorial-surface px-3 py-2 hover:ring-1 hover:ring-editorial-accent">
-                <div class="text-[11px] uppercase tracking-wide text-editorial-muted">‹ Previous</div>
-                <div class="text-sm text-editorial-body truncate group-hover:text-editorial-accent">{{ $label($prev) }}</div>
-            </a>
-        @else
-            <div class="flex-1"></div>
-        @endif
+    {{-- Prev / next walk. Next is the filled button: it's where a reader who just finished wants to go. --}}
+    @if ($prev || $next)
+        <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+            @if ($prev)
+                <a href="{{ route('posts.show', $prev) }}" wire:navigate
+                    class="group min-w-0 flex-1 rounded-md border border-editorial-border bg-editorial-surface px-4 py-3 transition-colors hover:border-editorial-accent">
+                    <div class="text-xs font-semibold uppercase tracking-wide text-editorial-muted">‹ Previous</div>
+                    <div class="mt-0.5 truncate font-semibold text-editorial-heading group-hover:text-editorial-accent">{{ $label($prev) }}</div>
+                </a>
+            @endif
 
-        @if ($next)
-            <a href="{{ route('posts.show', $next) }}" wire:navigate
-                class="flex-1 group rounded-md bg-editorial-surface px-3 py-2 text-right hover:ring-1 hover:ring-editorial-accent">
-                <div class="text-[11px] uppercase tracking-wide text-editorial-muted">Next ›</div>
-                <div class="text-sm text-editorial-body truncate group-hover:text-editorial-accent">{{ $label($next) }}</div>
-            </a>
-        @else
-            <div class="flex-1"></div>
-        @endif
-    </div>
+            @if ($next)
+                <a href="{{ route('posts.show', $next) }}" wire:navigate
+                    class="min-w-0 flex-1 rounded-md bg-editorial-accent-strong px-4 py-3 text-right text-white transition-colors hover:bg-editorial-accent-strong-hover">
+                    <div class="text-xs font-semibold uppercase tracking-wide">Next ›</div>
+                    <div class="mt-0.5 truncate font-semibold">{{ $label($next) }}</div>
+                </a>
+            @endif
+        </div>
+    @endif
 
     {{-- Full list, collapsed by default --}}
     @if ($total > 2)
         <button type="button" x-on:click="open = !open"
-            class="mt-3 text-xs text-editorial-accent hover:underline">
+            class="mt-3 text-sm font-semibold text-editorial-accent hover:underline">
             <span x-show="!open">Show all {{ $total }} parts</span>
             <span x-show="open" x-cloak>Hide parts</span>
         </button>
