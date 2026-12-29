@@ -4,6 +4,11 @@
         <a href="{{ route('admin.home') }}" wire:navigate class="text-sm text-editorial-accent hover:underline">← Admin</a>
     </div>
 
+    <p class="mb-4 text-sm text-editorial-muted">
+        Removing an image or video? Deleting it here is not enough: caches can keep serving it for up to 30 days.
+        Also purge its file URL (and any smaller copies) in Cloudflare under Caching → Purge Cache → Custom Purge.
+    </p>
+
     <div class="space-y-4">
         @forelse ($requests as $request)
             <div wire:key="removal-{{ $request->id }}"

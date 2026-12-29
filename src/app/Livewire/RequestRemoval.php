@@ -4,6 +4,9 @@ namespace App\Livewire;
 
 use App\Models\Post;
 use App\Models\RemovalRequest;
+use App\Models\User;
+use App\Notifications\RemovalRequestReceived;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
@@ -70,7 +73,7 @@ class RequestRemoval extends Component
 
         RateLimiter::hit($key, 3600);
 
-        RemovalRequest::create([
+        $removalRequest = RemovalRequest::create([
             'post_id' => $this->postId,
             'name' => trim($this->name) ?: null,
             'email' => trim($this->email) ?: null,
@@ -78,7 +81,22 @@ class RequestRemoval extends Component
             'details' => trim($this->details),
         ]);
 
+        $this->notifyAdmins($removalRequest);
+
         $this->done = true;
+    }
+
+    // The request is already saved, so a mail or queue failure is logged, not shown.
+    private function notifyAdmins(RemovalRequest $removalRequest): void
+    {
+        try {
+            Notification::send(
+                User::where('is_admin', true)->get(),
+                new RemovalRequestReceived($removalRequest->kindLabel(), $removalRequest->post?->displayTitle()),
+            );
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     public function render()

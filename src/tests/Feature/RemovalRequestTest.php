@@ -7,7 +7,10 @@ use App\Livewire\RequestRemoval;
 use App\Models\Post;
 use App\Models\RemovalRequest;
 use App\Models\User;
+use App\Notifications\RemovalRequestReceived;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -98,6 +101,9 @@ class RemovalRequestTest extends TestCase
 
     public function test_a_filled_honeypot_stores_nothing_but_looks_successful(): void
     {
+        Notification::fake();
+        User::factory()->admin()->create();
+
         Livewire::test(RequestRemoval::class)
             ->set('details', 'Buy cheap watches at my website today.')
             ->set('website', 'https://spam.example')
@@ -105,6 +111,7 @@ class RemovalRequestTest extends TestCase
             ->assertSet('done', true);
 
         $this->assertSame(0, RemovalRequest::count());
+        Notification::assertNothingSent();
     }
 
     public function test_requests_are_rate_limited_per_address(): void
@@ -122,6 +129,69 @@ class RemovalRequestTest extends TestCase
             ->assertHasErrors('details');
 
         $this->assertSame(5, RemovalRequest::count());
+    }
+
+    public function test_admins_are_emailed_about_a_new_request_without_private_details(): void
+    {
+        Notification::fake();
+        $admins = User::factory()->admin()->count(2)->create();
+        $user = User::factory()->create();
+        $post = Post::factory()->create(['title' => 'Three Falls in Silverpine']);
+
+        Livewire::withQueryParams(['post' => $post->id])
+            ->test(RequestRemoval::class)
+            ->set('details', 'My character name is visible in the second screenshot.')
+            ->set('name', 'Roztusk')
+            ->set('email', 'player@example.com')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        Notification::assertNotSentTo($user, RemovalRequestReceived::class);
+        Notification::assertSentTo($admins, RemovalRequestReceived::class, function ($notification, $channels, $admin) {
+            $mail = $notification->toMail($admin);
+            $everything = $mail->subject.$mail->render().serialize($notification);
+
+            $this->assertStringContainsString('My name appears in an image', $everything);
+            $this->assertStringContainsString('Three Falls in Silverpine', $everything);
+            $this->assertSame(route('admin.removal-requests'), $mail->actionUrl);
+
+            foreach (['Roztusk', 'player@example.com', 'second screenshot'] as $private) {
+                $this->assertStringNotContainsString($private, $everything);
+            }
+
+            return true;
+        });
+    }
+
+    public function test_a_request_with_no_post_still_emails_admins(): void
+    {
+        Notification::fake();
+        $admin = User::factory()->admin()->create();
+
+        Livewire::test(RequestRemoval::class)
+            ->set('details', 'Please remove my name from the dungeon post.')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        Notification::assertSentTo($admin, RemovalRequestReceived::class, fn ($notification) => $notification->postTitle === null);
+    }
+
+    public function test_a_mail_failure_does_not_fail_the_form(): void
+    {
+        Exceptions::fake();
+        User::factory()->admin()->create();
+        Notification::shouldReceive('send')
+            ->once()
+            ->andThrow(new \RuntimeException('mail is down'));
+
+        Livewire::test(RequestRemoval::class)
+            ->set('details', 'Please remove my name from the dungeon post.')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSet('done', true);
+
+        $this->assertSame(1, RemovalRequest::count());
+        Exceptions::assertReported(\RuntimeException::class);
     }
 
     public function test_only_admins_can_reach_the_queue(): void
@@ -167,6 +237,14 @@ class RemovalRequestTest extends TestCase
             ->get(route('admin.home'))
             ->assertOk()
             ->assertSee('2 open');
+    }
+
+    public function test_the_queue_says_to_purge_removed_files_from_cloudflare(): void
+    {
+        Livewire::actingAs(User::factory()->admin()->create())
+            ->test(AdminRemovalRequests::class)
+            ->assertSee('purge its file URL')
+            ->assertSee('Cloudflare');
     }
 
     public function test_a_non_admin_cannot_render_the_queue(): void
