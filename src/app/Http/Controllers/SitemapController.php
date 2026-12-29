@@ -23,7 +23,7 @@ class SitemapController extends Controller
 
     public function __invoke(): Response
     {
-        return $this->cachedXmlResponse(self::CACHE_KEY, now()->addHour(), 'sitemap', [
+        return $this->cachedXmlResponse(self::CACHE_KEY, now()->addHour(), 'sitemap', fn () => [
             'urls' => $this->urls(),
         ], 'text/xml; charset=UTF-8');
     }
@@ -39,7 +39,7 @@ class SitemapController extends Controller
         ]);
 
         foreach (self::TAXONOMIES as [$model, $routeName, $priority]) {
-            $model::whereHas('posts', fn ($q) => $q->published())->orderBy('name')->get()
+            $model::hasPublishedPosts()->orderBy('name')->get()
                 ->each(fn ($record) => $urls->push([
                     'loc' => route($routeName, $record), 'changefreq' => 'weekly', 'priority' => $priority,
                 ]));
@@ -49,7 +49,7 @@ class SitemapController extends Controller
         // not NSFW memes, which are click-through-gated and shouldn't surface
         // in search results.
         Post::anyFeed()->indexable()
-            ->select('id', 'updated_at')
+            ->select('id', 'title', 'updated_at')
             ->chunkById(500, function ($posts) use ($urls) {
                 foreach ($posts as $post) {
                     $urls->push([

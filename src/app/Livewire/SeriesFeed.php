@@ -42,6 +42,7 @@ class SeriesFeed extends Component
                 : 'A series of posts: '.$this->series->name.' on '.config('app.name').'.',
             // Null falls back to the site default image in the layout.
             'ogImage' => $this->series->coverUrl(),
+            'feedUrl' => route('series.feed', $this->series),
         ]);
     }
 }

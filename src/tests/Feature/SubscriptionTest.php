@@ -64,7 +64,7 @@ class SubscriptionTest extends TestCase
         $this->assertModelMissing($sub);
     }
 
-    public function test_publishing_a_post_dispatches_the_notify_job(): void
+    public function test_a_new_post_dispatches_the_notify_job_when_announced(): void
     {
         Queue::fake();
 
@@ -73,6 +73,10 @@ class SubscriptionTest extends TestCase
             ->set('form.body', 'hello subscribers')
             ->call('save')
             ->assertHasNoErrors();
+
+        Queue::assertNotPushed(NotifySubscribersOfNewPost::class);
+
+        $this->artisan('posts:announce')->assertSuccessful();
 
         Queue::assertPushed(NotifySubscribersOfNewPost::class);
     }

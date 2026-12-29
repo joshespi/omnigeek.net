@@ -31,7 +31,9 @@
                             @if ($editingCover && $editingCover->isPreviewable())
                                 <img src="{{ $editingCover->temporaryUrl() }}" alt="" class="mt-1 aspect-video w-full max-w-sm rounded-md object-cover object-top">
                             @elseif ($series->cover_path && ! $removeCover)
-                                <img src="{{ $series->coverUrl() }}" alt="" class="mt-1 aspect-video w-full max-w-sm rounded-md object-cover object-top">
+                                <x-responsive-image :src="$series->coverUrl()" :srcset="$series->cardSrcset()" alt=""
+                                    sizes="(min-width: 448px) 384px, calc(100vw - 64px)"
+                                    class="mt-1 aspect-video w-full max-w-sm rounded-md object-cover object-top" />
                             @endif
                             <input wire:model="editingCover" id="series-cover-{{ $series->id }}" type="file" accept="image/*" class="mt-2 block text-sm" />
                             <div wire:loading wire:target="editingCover" class="mt-1 text-xs text-editorial-muted">Uploading…</div>
@@ -50,7 +52,7 @@
                 @else
                     <div class="flex items-start justify-between gap-4">
                         @if ($series->cover_path)
-                            <img src="{{ $series->coverUrl() }}" alt="" class="h-14 w-24 shrink-0 rounded object-cover object-top">
+                            <img src="{{ $series->thumbUrl() }}" alt="" class="h-14 w-24 shrink-0 rounded object-cover object-top">
                         @endif
                         <div class="min-w-0 flex-1">
                             <a href="{{ route('series.show', $series) }}" wire:navigate class="font-medium text-editorial-heading hover:underline">{{ $series->name }}</a>

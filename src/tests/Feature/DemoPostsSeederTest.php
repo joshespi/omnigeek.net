@@ -52,4 +52,13 @@ class DemoPostsSeederTest extends TestCase
         $this->assertSame($users, User::count());
         $this->assertSame($posts, Post::count());
     }
+
+    public function test_demo_posts_are_never_announced(): void
+    {
+        Storage::fake('public');
+
+        $this->seed(DemoPostsSeeder::class);
+
+        $this->assertSame(0, Post::anyFeed()->whereNull('announced_at')->count());
+    }
 }

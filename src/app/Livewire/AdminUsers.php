@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\ActivityLog;
 use App\Models\Invite;
 use App\Models\User;
+use App\Rules\UploadedImage;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
@@ -32,7 +33,7 @@ class AdminUsers extends Component
 
     public string $editingBio = '';
 
-    #[Validate('nullable|image|max:5120')]
+    #[Validate(['nullable', 'bail', 'image', 'max:5120', UploadedImage::Processable])]
     public $editingAvatar = null;
 
     public function sendInvite(): void
@@ -70,7 +71,7 @@ class AdminUsers extends Component
             'editingName' => 'required|string|max:255',
             'editingEmail' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user)],
             'editingBio' => 'nullable|string|max:500',
-            'editingAvatar' => 'nullable|image|max:5120',
+            'editingAvatar' => ['nullable', 'bail', 'image', 'max:5120', UploadedImage::Processable],
         ]);
 
         $user->update([

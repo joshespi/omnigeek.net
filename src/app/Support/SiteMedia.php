@@ -12,6 +12,9 @@ class SiteMedia
 
     public const OG_DEFAULT = 'site/og-default.png';
 
+    // Built-in 512x512 icon, used until an admin uploads an og-default.
+    public const OG_FALLBACK = 'icons/web-app-manifest-512x512.png';
+
     public static function logoUrl(): ?string
     {
         return self::urlOrNull(self::LOGO);
@@ -19,7 +22,7 @@ class SiteMedia
 
     public static function ogDefaultUrl(): string
     {
-        return self::urlOrNull(self::OG_DEFAULT) ?? asset('icons/web-app-manifest-512x512.png');
+        return self::urlOrNull(self::OG_DEFAULT) ?? asset(self::OG_FALLBACK);
     }
 
     public static function store(string $path, UploadedFile $file, int $maxWidth): void

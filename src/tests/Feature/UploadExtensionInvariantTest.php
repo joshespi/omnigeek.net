@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Tests\Support\ImageFixtures;
 use Tests\TestCase;
 
 /**
@@ -93,5 +94,29 @@ class UploadExtensionInvariantTest extends TestCase
             $this->assertStringNotContainsString('.php', $media->path, "Failed for filename: $filename");
             $this->assertStringNotContainsString('.phtml', $media->path, "Failed for filename: $filename");
         }
+    }
+
+    public function test_an_animated_gif_named_php_is_stored_as_gif(): void
+    {
+        Storage::fake('public');
+
+        // Animated GIFs skip re-encoding, so the fixed extension is what keeps them inert.
+        $file = UploadedFile::fake()->createWithContent('evil.php', ImageFixtures::animatedGif());
+        $media = PostMediaHandler::attach(Post::factory()->create(), $file);
+
+        $this->assertMatchesRegularExpression('#^uploads/[A-Za-z0-9]{40}\.gif$#', $media->path);
+    }
+
+    public function test_a_png_named_gif_is_re_encoded_as_png(): void
+    {
+        Storage::fake('public');
+
+        $media = PostMediaHandler::attach(
+            Post::factory()->create(),
+            UploadedFile::fake()->createWithContent('a.gif', ImageFixtures::blankPng(50, 50)),
+        );
+
+        $this->assertSame('image/png', Storage::disk('public')->mimeType($media->path));
+        $this->assertStringEndsWith('.png', $media->path);
     }
 }

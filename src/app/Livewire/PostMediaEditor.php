@@ -48,8 +48,7 @@ class PostMediaEditor extends Component
         PostMediaHandler::attachMany($this->post, $this->uploads);
 
         $this->reset('uploads');
-        $this->post->refresh();
-        $this->loadCaptions();
+        $this->mediaChanged();
     }
 
     public function saveCaption(int $id): void
@@ -63,8 +62,7 @@ class PostMediaEditor extends Component
 
         $item->update(['caption' => trim($this->captions[$id] ?? '') ?: null]);
 
-        $this->post->refresh();
-        $this->loadCaptions();
+        $this->mediaChanged();
     }
 
     public function removeItem(int $id): void
@@ -75,6 +73,16 @@ class PostMediaEditor extends Component
         abort_unless($item->post_id === $this->post->id, 403);
 
         $item->delete();
+        $this->mediaChanged();
+    }
+
+    private function mediaChanged(): void
+    {
+        // My drafts lists the last changed first.
+        if ($this->post->is_draft) {
+            $this->post->touch();
+        }
+
         $this->post->refresh();
         $this->loadCaptions();
     }

@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Enums\DigestCadence;
+use App\Rules\UploadedImage;
 use App\Support\SiteMedia;
 use Illuminate\Validation\Rules\Enum;
 use Livewire\Attributes\Layout;
@@ -14,10 +15,10 @@ class AdminMedia extends Component
 {
     use WithFileUploads;
 
-    #[Validate('nullable|image|max:2048')]
+    #[Validate(['nullable', 'bail', 'image', 'max:2048', UploadedImage::Processable])]
     public $logo = null;
 
-    #[Validate('nullable|image|max:5120|dimensions:min_width=600,min_height=315')]
+    #[Validate(['nullable', 'bail', 'image', 'max:5120', UploadedImage::Processable, 'dimensions:min_width=600,min_height=315'])]
     public $ogImage = null;
 
     public string $digestCadence = '';

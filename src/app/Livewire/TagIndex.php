@@ -43,7 +43,7 @@ class TagIndex extends Component
                 ->paginate(15);
 
         return view('livewire.tag-index', [
-            'tags' => Tag::has('posts')->withCount('posts')->orderBy('name')->get(),
+            'tags' => Tag::hasPublishedPosts()->withPublishedPostsCount()->orderBy('name')->get(),
             'posts' => $posts,
         ])->layout('layouts.app', [
             'ogTitle' => 'Browse by tag',

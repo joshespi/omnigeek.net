@@ -98,7 +98,9 @@ class DemoPostsSeeder extends Seeder
             $mediaType = $attrs['media_type'] ?? null;
             unset($attrs['tags'], $attrs['media_path'], $attrs['media_type']);
 
-            $post = $user->posts()->create($attrs);
+            // Already announced: demo posts must never reach real subscribers.
+            $post = $user->posts()->make($attrs)->forceFill(['announced_at' => now()]);
+            $post->save();
 
             if ($mediaPath) {
                 $post->media()->create([

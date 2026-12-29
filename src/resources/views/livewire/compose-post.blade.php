@@ -1,9 +1,12 @@
 <div>
-    <form wire:submit="save">
-        <input type="text" wire:model="form.title" placeholder="Title (optional)"
+    <form wire:submit="save"
+        x-data="unsavedText(@js(auth()->id()), 'new')"
+        x-bind="listeners">
+        <input type="text" wire:model="form.title" x-ref="title" placeholder="Title (optional)"
             class="w-full mb-3 site-field font-medium" />
         <x-input-error :messages="$errors->get('form.title')" class="mt-1 mb-2" />
 
+        <x-unsaved-text-prompt />
         <x-markdown-editor model="form.body" :body="$form->body" :show-preview="$showPreview" :rows="12" />
         <x-input-error :messages="$errors->get('form.body')" class="mt-1" />
 
@@ -35,12 +38,7 @@
         <x-series-input datalist-id="series-hints-compose" :hints="$seriesHints"
             placeholder="Series name (optional — for a multi-part read)" />
 
-        <div class="mt-3">
-            <label class="block text-xs text-editorial-muted mb-1">Post date (optional — leave blank to publish now)</label>
-            <input type="datetime-local" wire:model="form.publishedAt"
-                class="site-field" />
-            <x-input-error :messages="$errors->get('form.publishedAt')" class="mt-1" />
-        </div>
+        <x-post-date-field class="mt-3" />
 
         {{-- Reveal the NSFW option client-side; no server round-trip just to toggle a checkbox. --}}
         <div class="mt-3 space-y-2" x-data="{ toMemes: @js($form->toMemes) }">
@@ -57,11 +55,14 @@
             </label>
         </div>
 
-        <div class="flex items-center justify-between mt-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 mt-4">
             <label class="text-sm text-editorial-body cursor-pointer">
                 <input type="file" wire:model="media" accept="image/*,video/*" multiple class="text-sm" />
             </label>
-            <x-primary-button wire:loading.attr="disabled" wire:target="media">Post</x-primary-button>
+            <div class="flex items-center gap-3">
+                <x-secondary-button wire:click="saveDraft" wire:loading.attr="disabled" wire:target="media,save,saveDraft">Save draft</x-secondary-button>
+                <x-primary-button wire:loading.attr="disabled" wire:target="media,save,saveDraft">Publish</x-primary-button>
+            </div>
         </div>
         <x-input-error :messages="$errors->get('media')" class="mt-1" />
         <x-input-error :messages="$errors->get('media.*')" class="mt-1" />

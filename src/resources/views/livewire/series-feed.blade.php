@@ -5,13 +5,16 @@
             <p class="text-sm text-editorial-muted">
                 <a href="{{ route('series.index') }}" wire:navigate class="hover:underline">Series</a>
                 · {{ $posts->total() }} {{ Str::plural('part', $posts->total()) }}
+                · <a href="{{ route('series.feed', $series) }}" class="text-editorial-accent hover:underline">RSS feed</a>
             </p>
             <h1 class="page-title [overflow-wrap:anywhere]">{{ $series->name }}</h1>
         </div>
     </div>
 
     @if ($series->cover_path)
-        <img src="{{ $series->coverUrl() }}" alt="" class="mb-7 aspect-[21/9] w-full max-w-3xl rounded-lg object-cover object-top">
+        <x-responsive-image :src="$series->coverUrl()" :srcset="$series->fullSrcset()" alt=""
+            sizes="(min-width: 816px) 768px, calc(100vw - 32px)"
+            class="mb-7 aspect-[21/9] w-full max-w-3xl rounded-lg object-cover object-top" />
     @endif
 
     {{-- Introduction and the two things a new reader wants: where to start, how to follow. --}}

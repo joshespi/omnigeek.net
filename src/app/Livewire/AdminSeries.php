@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\ActivityLog;
 use App\Models\Series;
+use App\Rules\UploadedImage;
 use App\Support\ImageProcessor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -48,7 +49,7 @@ class AdminSeries extends Component
         $this->validate([
             'editingName' => ['required', 'string', 'max:255'],
             'editingDescription' => ['nullable', 'string', 'max:5000'],
-            'editingCover' => ['nullable', 'image', 'max:51200', 'dimensions:max_width=4096,max_height=4096'],
+            'editingCover' => ['nullable', 'bail', 'image', 'max:51200', UploadedImage::Processable, 'dimensions:max_width=4096,max_height=4096'],
         ]);
 
         // The slug is derived from the name, so two names that slugify the same would
@@ -64,7 +65,7 @@ class AdminSeries extends Component
         // Compress before taking the row lock so the lock is held only for the write.
         try {
             $newCover = $this->editingCover
-                ? ImageProcessor::compress($this->editingCover, 'series', 1600, requireWrite: true)
+                ? ImageProcessor::compress($this->editingCover, Series::COVER_DIRECTORY, 1600)
                 : null;
         } catch (UnableToWriteFile $e) {
             report($e);

@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
@@ -59,6 +61,55 @@ class AvatarTest extends TestCase
             ->call('removeAvatar');
 
         $this->assertNull($user->refresh()->avatar_path);
+        $this->assertEmpty(Storage::disk('public')->allFiles());
+    }
+
+    public function test_a_rolled_back_change_keeps_the_avatar_file(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $user->setAvatar(UploadedFile::fake()->image('me.jpg'));
+        $path = $user->avatar_path;
+
+        foreach (['clearAvatar', 'delete'] as $change) {
+            DB::beginTransaction();
+            $user->fresh()->{$change}();
+            DB::rollBack();
+
+            $this->assertSame($path, $user->fresh()->avatar_path);
+            Storage::disk('public')->assertExists($path);
+        }
+
+        $user->fresh()->delete();
+        Storage::disk('public')->assertMissing($path);
+    }
+
+    public function test_an_avatar_that_cannot_be_deleted_is_logged(): void
+    {
+        $disk = \Mockery::mock(Storage::fake('public'));
+        $disk->shouldReceive('delete')->andReturnFalse();
+        Storage::set('public', $disk);
+        $user = User::factory()->create(['avatar_path' => 'avatars/old.jpg']);
+        Log::spy();
+
+        $user->clearAvatar();
+
+        $this->assertNull($user->fresh()->avatar_path);
+        Log::shouldHaveReceived('warning')->once()->with('Could not delete an uploaded file.', ['path' => 'avatars/old.jpg', 'error' => 'delete failed']);
+    }
+
+    public function test_an_avatar_delete_that_throws_is_logged_and_does_not_fail_the_request(): void
+    {
+        $disk = \Mockery::mock(Storage::fake('public'));
+        $disk->shouldReceive('delete')->andThrow(new \RuntimeException('disk gone'));
+        Storage::set('public', $disk);
+        $user = User::factory()->create(['avatar_path' => 'avatars/old.jpg']);
+        Log::spy();
+
+        $user->clearAvatar();
+
+        $this->assertNull($user->fresh()->avatar_path);
+        Log::shouldHaveReceived('warning')->once()->with('Could not delete an uploaded file.', ['path' => 'avatars/old.jpg', 'error' => 'disk gone']);
     }
 
     public function test_a_non_image_is_rejected(): void

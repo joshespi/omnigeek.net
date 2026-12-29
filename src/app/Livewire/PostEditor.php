@@ -48,13 +48,31 @@ class PostEditor extends Component
         abort_unless($this->post->canEdit(auth()->user()), 403);
     }
 
+    // Keeps the post as it is: a live post stays live, a draft stays a draft.
     public function save(): void
+    {
+        $this->store();
+    }
+
+    public function saveDraft(): void
+    {
+        $this->store(draft: true);
+    }
+
+    public function publish(): void
+    {
+        $this->store(draft: false);
+    }
+
+    private function store(?bool $draft = null): void
     {
         abort_unless($this->post->canEdit(auth()->user()), 403);
 
-        $this->form->save($this->post);
+        $this->form->save($this->post, draft: $draft);
 
         $this->dispatch('post-edited');
+        // Tells the browser to drop its unsaved copy (js/unsaved-text.js).
+        $this->dispatch('text-saved', user: auth()->id(), post: $this->post->id);
 
         $this->editing = false;
         $this->showPreview = false;
@@ -64,10 +82,6 @@ class PostEditor extends Component
     {
         // Only the inline editor needs the full category/tag lists, and only one post is
         // edited at a time — so a 15-post feed runs these queries once on open, not 15x on load.
-        $options = $this->editing
-            ? PostFormOptions::forRender()
-            : ['categories' => collect(), 'tagHints' => collect(), 'seriesHints' => collect()];
-
-        return view('livewire.post-editor', $options);
+        return view('livewire.post-editor', $this->editing ? PostFormOptions::forRender() : PostFormOptions::none());
     }
 }

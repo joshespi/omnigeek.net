@@ -95,7 +95,7 @@ class Subscribe extends Component
     {
         return view('livewire.subscribe', [
             'allCategories' => Category::orderBy('name')->get(),
-            'allGeeks' => User::has('posts')->orderBy('name')->get(['id', 'name']),
+            'allGeeks' => User::hasPublishedPosts()->orderBy('name')->get(['id', 'name']),
             'allSeries' => Series::listed()->get(['slug', 'name']),
         ])->layout('layouts.app', [
             'ogTitle' => 'Subscribe',

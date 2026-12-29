@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-29
+
+### Added
+
+- Private drafts: save unfinished posts, find them under My drafts, and publish when ready.
+- Unsaved text in the post editors is kept in the browser and can be restored after a closed tab.
+- A like button on post pages: one like per browser, no account needed, can be undone.
+- RSS feeds for each category and series.
+- Tables, strikethrough and auto-linked addresses in posts.
+- Admins are emailed when a new removal request arrives.
+- `images:variants` creates the smaller image copies for existing images. Run it once after deploying.
+
+### Changed
+
+- Post links now include the title (`/post/12-my-title`). Old links redirect to the new address.
+- Cards and pages load smaller WebP copies of post images and series covers.
+- Post dates and the 8am digest use the site time zone (`SITE_TIMEZONE`, default `America/Denver`) instead of UTC.
+- Build assets and uploads are cached longer.
+- The New post window loads its categories and suggestions when opened, so other signed-in pages do less work.
+
+### Fixed
+
+- Subscriber emails now go out when a post goes live, not when it is written. Digests leave out posts that aren't live yet.
+- The digest timing chosen by an admin survives deploys.
+- Uploads up to 50 MB work; the real limit was 12 MB. Images over 40 megapixels and AVIF images get a clear message instead of failing.
+- Animated GIFs keep moving, and transparent WebP and GIF images keep their transparency.
+- An invalid file in a multi-file upload shows a message instead of an error page.
+- A post is no longer saved with a missing file when an upload can't be written to disk.
+- Tags and authors with only unpublished posts no longer show in public lists or suggestions, and post counts leave those posts out.
+- Pages no longer claim every social image is 1200x630.
+- A failed delete no longer removes a post's image or video while keeping the post.
+
+### Security
+
+- Added `X-Content-Type-Options` and `Referrer-Policy` headers, hid the PHP version, and blocked PHP from ever running out of `/storage`.
+- The site ignores `X-Forwarded-Host` and `X-Forwarded-Port`, so a visitor can't put another address in feeds, the sitemap or password reset links.
+
 ## [1.1.6] - 2026-12-26
 
 ### Changed
@@ -83,7 +120,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Changes before 1.1.0 are not listed here; see the git log.
 
-[Unreleased]: https://github.com/joshespi/omnigeek.net/compare/v1.1.6...HEAD
+[Unreleased]: https://github.com/joshespi/omnigeek.net/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/joshespi/omnigeek.net/compare/v1.1.6...v1.2.0
 [1.1.6]: https://github.com/joshespi/omnigeek.net/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/joshespi/omnigeek.net/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/joshespi/omnigeek.net/compare/v1.1.3...v1.1.4

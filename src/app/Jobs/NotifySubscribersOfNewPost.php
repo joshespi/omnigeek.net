@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Enums\Feed;
 use App\Enums\SubscriptionFrequency;
 use App\Models\Post;
 use App\Models\Subscription;
@@ -15,10 +16,19 @@ class NotifySubscribersOfNewPost implements ShouldQueue
 {
     use Queueable;
 
+    // Deleted before the job ran: nothing to announce, not a failure.
+    public bool $deleteWhenMissingModels = true;
+
     public function __construct(public Post $post) {}
 
     public function handle(): void
     {
+        // Changed since it was queued: rescheduled (the link would 404) or moved to memes,
+        // which are never emailed.
+        if (! $this->post->isPublished() || $this->post->feed !== Feed::Main) {
+            return;
+        }
+
         $this->post->loadMissing('user', 'categories', 'tags', 'series');
 
         // notify() on a ShouldQueue notification dispatches its own queued job

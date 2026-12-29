@@ -11,14 +11,18 @@
             $ogImage       = $ogImage       ?? \App\Support\SiteMedia::ogDefaultUrl();
             $ogUrl         = $ogUrl         ?? url()->current();
             $ogType        = $ogType        ?? 'website';
+            $pageTitle     = $ogTitle === config('app.name') ? $ogTitle : $ogTitle.' — '.config('app.name');
         @endphp
 
-        <title>{{ $ogTitle === config('app.name') ? $ogTitle : $ogTitle.' — '.config('app.name') }}</title>
+        <title>{{ $pageTitle }}</title>
 
         <meta name="description" content="{{ $ogDescription }}">
         <meta name="robots" content="{{ $robots ?? 'index,follow' }}">
         <link rel="canonical" href="{{ $ogUrl }}">
         <link rel="alternate" type="application/rss+xml" title="{{ config('app.name') }}" href="{{ route('feed') }}">
+        @isset($feedUrl)
+            <link rel="alternate" type="application/rss+xml" title="{{ $pageTitle }}" href="{{ $feedUrl }}">
+        @endisset
 
         <!-- Open Graph -->
         <meta property="og:site_name" content="{{ config('app.name') }}">
@@ -31,8 +35,11 @@
         @endisset
         @if ($ogImage)
             <meta property="og:image" content="{{ $ogImage }}">
-            <meta property="og:image:width"  content="1200">
-            <meta property="og:image:height" content="630">
+            {{-- Only the built-in icon has a known size; uploads come in any shape. --}}
+            @if ($ogImage === asset(\App\Support\SiteMedia::OG_FALLBACK))
+                <meta property="og:image:width"  content="512">
+                <meta property="og:image:height" content="512">
+            @endif
         @endif
 
         <!-- Twitter Card -->

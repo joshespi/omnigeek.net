@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Livewire\CategoryFeed;
 use App\Livewire\ComposePost;
 use App\Models\Category;
+use App\Models\Series;
+use App\Models\Tag;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,6 +40,27 @@ class CategoryTest extends TestCase
 
         $post = $user->posts()->first();
         $this->assertEqualsCanonicalizing([$games->id, $misc->id], $post->categories->pluck('id')->all());
+    }
+
+    public function test_the_closed_compose_form_loads_its_options_only_when_opened(): void
+    {
+        $user = User::factory()->create();
+        $games = Category::create(['name' => 'Video Games']);
+        $series = Series::create(['name' => 'Homelab Diary']);
+        $post = $user->posts()->create(['body' => 'Hi', 'series_id' => $series->id]);
+        $post->tags()->attach(Tag::create(['name' => 'rust']));
+
+        Livewire::actingAs($user)
+            ->test(ComposePost::class)
+            ->assertDontSee($games->name)
+            ->assertDontSeeHtml('value="rust"')
+            ->assertDontSeeHtml('value="Homelab Diary"')
+            ->set('form.body', 'Typed early')
+            ->dispatch('open-compose')
+            ->assertSet('form.body', 'Typed early')
+            ->assertSee($games->name)
+            ->assertSeeHtml('value="rust"')
+            ->assertSeeHtml('value="Homelab Diary"');
     }
 
     public function test_an_unknown_category_id_is_rejected(): void

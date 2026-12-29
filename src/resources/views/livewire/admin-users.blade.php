@@ -60,7 +60,7 @@
                         <div>
                             <x-input-label value="Avatar" />
                             <div class="mt-1 flex items-center gap-3">
-                                @if ($editingAvatar && str_starts_with((string) $editingAvatar->getMimeType(), 'image/'))
+                                @if ($editingAvatar && str_starts_with((string) $editingAvatar->getMimeType(), 'image/') && $editingAvatar->isPreviewable())
                                     <img src="{{ $editingAvatar->temporaryUrl() }}" class="h-12 w-12 rounded-full object-cover" alt="" />
                                 @else
                                     <x-avatar :user="$user" size="md" />

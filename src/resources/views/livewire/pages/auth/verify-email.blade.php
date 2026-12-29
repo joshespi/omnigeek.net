@@ -29,7 +29,7 @@ new #[Layout('layouts.guest')] class extends Component
      */
     public function logout(Logout $logout): void
     {
-        $logout();
+        $logout($this);
 
         $this->redirect('/', navigate: true);
     }

@@ -10,6 +10,7 @@ use App\Livewire\AdminRemovalRequests;
 use App\Livewire\AdminSeries;
 use App\Livewire\AdminUsers;
 use App\Livewire\CategoryFeed;
+use App\Livewire\Drafts;
 use App\Livewire\Feed;
 use App\Livewire\GeekProfile;
 use App\Livewire\MemeFeed;
@@ -42,9 +43,10 @@ Route::get('robots.txt', function () {
 })->name('robots');
 
 Route::get('categories', fn () => view('categories.index', [
-    'categories' => Category::withCount('posts')->orderBy('name')->get(),
+    'categories' => Category::withPublishedPostsCount()->orderBy('name')->get(),
 ]))->name('categories.index');
 Route::get('categories/{category}', CategoryFeed::class)->name('categories.show');
+Route::get('categories/{category}/feed.xml', [FeedController::class, 'category'])->name('categories.feed');
 
 Route::get('tags', TagIndex::class)->name('tags.index');
 Route::get('tags/{tag}', TagFeed::class)->name('tags.show');
@@ -52,10 +54,11 @@ Route::get('tags/{tag}', TagFeed::class)->name('tags.show');
 // Only series with something published to read; the count is of published parts.
 Route::get('series', fn () => view('series.index', [
     'allSeries' => Series::listed()
-        ->withCount(['posts' => fn ($q) => $q->published()])
+        ->withPublishedPostsCount()
         ->get(),
 ]))->name('series.index');
 Route::get('series/{series}', SeriesFeed::class)->name('series.show');
+Route::get('series/{series}/feed.xml', [FeedController::class, 'series'])->name('series.feed');
 
 Route::get('removal-request', RequestRemoval::class)->name('removal-request');
 
@@ -97,6 +100,10 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
 });
 
 Route::redirect('dashboard', '/')->name('dashboard');
+
+Route::get('drafts', Drafts::class)
+    ->middleware(['auth'])
+    ->name('drafts.index');
 
 Route::view('profile', 'profile')
     ->middleware(['auth'])
