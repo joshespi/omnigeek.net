@@ -58,12 +58,7 @@
                             <x-input-error :messages="$errors->get('form.tags')" class="mt-1" />
                         </div>
 
-                        <div>
-                            <x-input-label value="Post date (leave blank to publish immediately)" />
-                            <input type="datetime-local" wire:model="form.publishedAt"
-                                class="mt-1 site-field" />
-                            <x-input-error :messages="$errors->get('form.publishedAt')" class="mt-1" />
-                        </div>
+                        <x-post-date-field :post="$post" form-label />
 
                         <div class="flex items-center gap-3 pt-1">
                             <x-primary-button wire:click="update">Save</x-primary-button>
@@ -79,7 +74,9 @@
                                 <a href="{{ route('geeks.show', $post->user) }}" wire:navigate class="hover:underline">{{ $post->user->name }}</a>
                                 <span>·</span>
                                 <a href="{{ route('posts.show', $post) }}" wire:navigate class="hover:underline">{{ $post->displayDate()->diffForHumans() }}</a>
-                                @if ($post->published_at && $post->published_at->isFuture())
+                                @if ($post->is_draft)
+                                    <x-draft-badge />
+                                @elseif (! $post->isPublished())
                                     <span class="text-xs px-1.5 py-0.5 rounded bg-editorial-elevated text-editorial-muted">Scheduled</span>
                                 @endif
                             </div>

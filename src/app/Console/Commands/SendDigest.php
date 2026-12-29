@@ -19,7 +19,9 @@ class SendDigest extends Command
 {
     public function handle(): int
     {
-        $now = now();
+        // Whole seconds, like the stored timestamps. Each digest covers [cutoff, $now), so a
+        // post announced during this very second goes in the next one: not lost, not repeated.
+        $now = now()->startOfSecond();
         $cadence = DigestCadence::current();
 
         $subscribers = Subscription::forEmailDelivery(SubscriptionFrequency::Digest)->get();
@@ -30,34 +32,38 @@ class SendDigest extends Command
             return self::SUCCESS;
         }
 
-        $cutoffFor = fn (Subscription $sub): Carbon => $sub->last_notified_at ?? $cadence->windowStart($now);
+        // A subscriber's first run has no previous one to continue from. To the minute, because the
+        // scheduler starts some seconds later each time. Nothing can repeat.
+        $cutoffFor = fn (Subscription $sub): Carbon => $sub->last_notified_at ?? $cadence->windowStart($now)->startOfMinute();
 
         // Only what wantsPost() (categories/tags/series) and the mail body (user) need —
         // not the full withFeedRelations() set, which would bloat every queued mail.
         $candidates = Post::with('user', 'categories', 'tags', 'series')
-            ->where('created_at', '>', $subscribers->min($cutoffFor))
-            ->latest()
+            ->published()
+            ->where('announced_at', '>=', $subscribers->min($cutoffFor))
+            ->where('announced_at', '<', $now)
+            ->latest('announced_at')
             ->get();
 
         // One subscriber's failure (bad email, transient DB error) must not abort the
         // filter() and skip everyone after them — isolate and keep going.
         $sent = $subscribers->filter(function (Subscription $sub) use ($candidates, $cutoffFor, $cadence, $now) {
             $posts = $candidates
-                ->where('created_at', '>', $cutoffFor($sub))
+                ->where('announced_at', '>=', $cutoffFor($sub))
                 ->filter(fn (Post $post) => $sub->wantsPost($post))
                 ->values();
 
-            if ($posts->isEmpty()) {
-                return false;
-            }
-
             try {
-                Notification::route('mail', $sub->email)
-                    ->notify(new DigestNotification($posts, $sub, $cadence));
+                if ($posts->isNotEmpty()) {
+                    Notification::route('mail', $sub->email)
+                        ->notify(new DigestNotification($posts, $sub, $cadence));
+                }
 
+                // Also with nothing to send: it marks how far this subscriber is covered, so
+                // the next run picks up there even when runs were late or missed.
                 $sub->update(['last_notified_at' => $now]);
 
-                return true;
+                return $posts->isNotEmpty();
             } catch (\Throwable $e) {
                 report($e);
 

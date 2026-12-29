@@ -15,7 +15,7 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
-    'version' => env('APP_VERSION', '1.1.6'),
+    'version' => env('APP_VERSION', '1.2.0'),
 
     /*
     |--------------------------------------------------------------------------
@@ -68,6 +68,18 @@ return [
     */
 
     'timezone' => 'UTC',
+
+    /*
+    |--------------------------------------------------------------------------
+    | Site Timezone
+    |--------------------------------------------------------------------------
+    |
+    | The zone people see and type dates in, and the digest is scheduled in.
+    | Storage stays in the application timezone above.
+    |
+    */
+
+    'display_timezone' => env('SITE_TIMEZONE') ?: 'America/Denver',
 
     /*
     |--------------------------------------------------------------------------

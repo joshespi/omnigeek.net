@@ -13,8 +13,8 @@ use Tests\TestCase;
 
 /**
  * Stored media files must never orphan: every delete path that removes a
- * PostMedia row must also remove its file. Cleanup lives in model `deleting`
- * events (PostMedia/Post/User) rather than per-caller, so these guard all paths.
+ * PostMedia row must also remove its file. Cleanup lives in model
+ * events (HasImageVariants/Post/User) rather than per-caller, so these guard all paths.
  */
 class PostMediaCleanupTest extends TestCase
 {
@@ -82,5 +82,44 @@ class PostMediaCleanupTest extends TestCase
         Storage::disk('public')->assertMissing($media->path);
         $this->assertSame(0, PostMedia::count());
         $this->assertSame(0, Post::anyFeed()->count());
+    }
+
+    public function test_a_failed_post_delete_keeps_the_media_and_its_file(): void
+    {
+        Storage::fake('public');
+        $post = Post::factory()->create();
+        $media = $this->attachImage($post);
+        Post::deleted(fn () => throw new \RuntimeException('delete failed'));
+
+        try {
+            $post->delete();
+            $this->fail('The delete should have failed.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('delete failed', $e->getMessage());
+        }
+
+        $this->assertModelExists($post);
+        $this->assertModelExists($media);
+        Storage::disk('public')->assertExists($media->path);
+    }
+
+    public function test_a_failed_user_delete_keeps_posts_media_and_avatar(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $user->setAvatar(UploadedFile::fake()->image('me.jpg'));
+        $media = $this->attachImage(Post::factory()->for($user)->create());
+        User::deleted(fn () => throw new \RuntimeException('delete failed'));
+
+        try {
+            $user->delete();
+            $this->fail('The delete should have failed.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('delete failed', $e->getMessage());
+        }
+
+        $this->assertModelExists($user);
+        $this->assertModelExists($media);
+        Storage::disk('public')->assertExists([$media->path, $user->avatar_path]);
     }
 }

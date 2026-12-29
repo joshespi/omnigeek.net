@@ -2,55 +2,32 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasImageVariants;
+use App\Models\Concerns\HasPublishedPosts;
 use App\Models\Concerns\HasSlug;
+use App\Models\Contracts\ImageOwner;
+use App\Support\ImageVariants;
 use App\Support\Markdown;
-use App\Support\OwnedFile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
-class Series extends Model
+class Series extends Model implements ImageOwner
 {
     use HasFactory;
+    use HasImageVariants;
+    use HasPublishedPosts;
     use HasSlug;
+
+    public const COVER_DIRECTORY = 'series';
 
     protected $table = 'series';
 
     protected $fillable = ['name', 'slug', 'description', 'cover_path'];
 
-    // Drop the cover file once the row no longer points at it: after a replace or
-    // remove is saved, and after the series is deleted. Deletion waits for the
-    // enclosing transaction to commit, so a rollback never points at a missing file.
-    protected static function booted(): void
-    {
-        static::updated(function (Series $series) {
-            if ($series->wasChanged('cover_path')) {
-                static::deleteCoverFileAfterCommit($series->getOriginal('cover_path'));
-            }
-        });
-
-        static::deleted(fn (Series $series) => static::deleteCoverFileAfterCommit($series->cover_path));
-    }
-
-    private static function deleteCoverFileAfterCommit(?string $path): void
-    {
-        // Only delete files we own: paths under the series covers directory.
-        if (! OwnedFile::isOwned('series', $path)) {
-            return;
-        }
-
-        DB::afterCommit(function () use ($path) {
-            try {
-                OwnedFile::delete('series', $path);
-            } catch (\Throwable $e) {
-                Log::warning('Could not delete retired series cover.', ['path' => $path, 'error' => $e->getMessage()]);
-            }
-        });
-    }
+    protected $casts = ['cover_variants' => 'array'];
 
     // Reload a series under a row lock. Call inside a transaction.
     public static function lockedOrFail(int $id): self
@@ -67,7 +44,32 @@ class Series extends Model
     // Drop a freshly stored upload that never made it onto a row.
     public static function discardUnsavedCover(?string $path): void
     {
-        OwnedFile::delete('series', $path);
+        ImageVariants::deleteImage(self::COVER_DIRECTORY, $path);
+    }
+
+    public function imageDirectory(): string
+    {
+        return self::COVER_DIRECTORY;
+    }
+
+    public function imageColumn(): string
+    {
+        return 'cover_path';
+    }
+
+    public function variantsColumn(): string
+    {
+        return 'cover_variants';
+    }
+
+    public function hasCopyableImage(): bool
+    {
+        return $this->cover_path !== null;
+    }
+
+    public function scopeAwaitingCopies(Builder $query): Builder
+    {
+        return $query->whereNotNull('cover_path')->whereNull('cover_variants');
     }
 
     // The slug is set once, from the first name. Renaming must not move the URL or
@@ -85,7 +87,7 @@ class Series extends Model
     // Series with something published to read, by name.
     public function scopeListed(Builder $query): Builder
     {
-        return $query->whereHas('posts', fn ($q) => $q->published())->orderBy('name');
+        return $query->hasPublishedPosts()->orderBy('name');
     }
 
     // The introduction as plain text, cut to $limit characters.

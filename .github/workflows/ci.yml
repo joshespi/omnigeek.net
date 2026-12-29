@@ -62,6 +62,9 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
 
+      - name: JavaScript tests
+        run: npm test
+
       # src/.env.testing (tracked) supplies APP_KEY and the sqlite :memory: db.
       - name: Tests
         run: php artisan test

@@ -2,9 +2,10 @@
 
 namespace App\Enums;
 
+use App\Support\SiteTime;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 enum DigestCadence: string
@@ -13,12 +14,14 @@ enum DigestCadence: string
     case Weekly = 'weekly';
     case Monthly = 'monthly';
 
-    private const CACHE_KEY = 'digest_cadence';
+    private const SETTING_KEY = 'digest_cadence';
 
+    // Read on every console boot (routes/console.php), possibly before the table or even the
+    // database exists, so any failure means the default.
     public static function current(): self
     {
         try {
-            $value = Cache::get(self::CACHE_KEY, '');
+            $value = (string) DB::table('settings')->where('key', self::SETTING_KEY)->value('value');
         } catch (Throwable) {
             return self::Weekly;
         }
@@ -28,7 +31,7 @@ enum DigestCadence: string
 
     public function store(): void
     {
-        Cache::forever(self::CACHE_KEY, $this->value);
+        DB::table('settings')->upsert(['key' => self::SETTING_KEY, 'value' => $this->value], ['key'], ['value']);
     }
 
     public function label(): string
@@ -47,15 +50,23 @@ enum DigestCadence: string
 
     public function windowStart(Carbon $now): Carbon
     {
-        return match ($this) {
-            self::Daily => $now->copy()->subDay(),
-            self::Weekly => $now->copy()->subWeek(),
-            self::Monthly => $now->copy()->subMonth(),
+        // Step back in the site zone, like the schedule: across a clock change the previous
+        // run was not a whole number of 24-hour days ago.
+        $local = SiteTime::local($now);
+
+        $start = match ($this) {
+            self::Daily => $local->subDay(),
+            self::Weekly => $local->subWeek(),
+            self::Monthly => $local->subMonth(),
         };
+
+        return $start->setTimezone($now->getTimezone());
     }
 
     public function schedule(Event $event): void
     {
+        $event->timezone(SiteTime::zone());
+
         match ($this) {
             self::Daily => $event->dailyAt('08:00'),
             self::Weekly => $event->weekly()->mondays()->at('08:00'),

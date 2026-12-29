@@ -8,7 +8,8 @@
                     class="editorial-card">
                     @if ($series->cover_path)
                         <div class="editorial-cover">
-                            <img src="{{ $series->coverUrl() }}" alt="" loading="lazy" class="h-full w-full object-cover object-top">
+                            <x-responsive-image :src="$series->coverUrl()" :srcset="$series->cardSrcset()" alt=""
+                                loading="lazy" class="h-full w-full object-cover object-top" />
                         </div>
                     @endif
                     <div class="p-5">

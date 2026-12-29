@@ -110,7 +110,7 @@ class MemeFeedTest extends TestCase
             ->assertDontSee('profile meme post');
     }
 
-    public function test_posting_a_meme_does_not_dispatch_the_notify_job(): void
+    public function test_announcing_a_meme_does_not_dispatch_the_notify_job(): void
     {
         Queue::fake();
 
@@ -120,10 +120,13 @@ class MemeFeedTest extends TestCase
             ->set('form.toMemes', true)
             ->call('save');
 
+        $this->artisan('posts:announce')->assertSuccessful();
+
+        $this->assertNotNull(Post::memes()->sole()->announced_at);
         Queue::assertNotPushed(NotifySubscribersOfNewPost::class);
     }
 
-    public function test_posting_to_the_main_feed_dispatches_the_notify_job(): void
+    public function test_announcing_a_main_feed_post_dispatches_the_notify_job(): void
     {
         Queue::fake();
 
@@ -131,6 +134,8 @@ class MemeFeedTest extends TestCase
             ->test(ComposePost::class)
             ->set('form.body', 'real post')
             ->call('save');
+
+        $this->artisan('posts:announce')->assertSuccessful();
 
         Queue::assertPushed(NotifySubscribersOfNewPost::class);
     }

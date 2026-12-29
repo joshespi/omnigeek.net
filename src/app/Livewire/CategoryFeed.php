@@ -26,6 +26,7 @@ class CategoryFeed extends Component
         ])->layout('layouts.app', [
             'ogTitle' => $this->category->name,
             'ogDescription' => 'Posts filed under '.$this->category->name.' on '.config('app.name').'.',
+            'feedUrl' => route('categories.feed', $this->category),
         ]);
     }
 }

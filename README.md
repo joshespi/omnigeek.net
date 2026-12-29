@@ -9,7 +9,7 @@ Laravel · PHP · Livewire · MariaDB · nginx · Vite · Docker Compose. App co
 ## Editorial theme
 
 - Colours are CSS variables in `src/resources/css/app.css` (`:root` / `:root.dark`), exposed to Tailwind as `editorial-*`. Dark is the default theme.
-- Shared UI lives in Blade components: `editorial-card`, `post-byline`, `post-categories`, `category-filter`, `series-banner`, `site-logo`, `site-footer`, plus `partials/editorial-pagination`.
+- Shared UI lives in Blade components: `editorial-card`, `post-byline`, `post-categories`, `category-filter`, `series-banner`, `site-logo`, `site-footer`, `site-date`, `responsive-image`, `post-date-field`, `draft-badge`, `unsaved-text-prompt`, plus `partials/editorial-pagination`.
 
 ## First-time setup
 
@@ -32,7 +32,10 @@ Docker Compose injects values from root `.env` into the containers. Set `APP_URL
 
 ## Features
 
-- **Feed** — public read, auth-gated posting. Markdown body, optional title/image/video (≤50 MB)/YouTube. Images compressed on upload. Each image or video can carry a caption (added from the post's own page by its author), shown under it and used as its alt text. Scheduled/backdated posts via post date field.
+- **Feed** — public read, auth-gated posting. Markdown body, optional title/image/video (≤50 MB)/YouTube. Images compressed on upload, with smaller WebP copies for cards. Each image or video can carry a caption (added from the post's own page by its author), shown under it and used as its alt text. Scheduled/backdated posts via post date field, in the site time zone (`SITE_TIMEZONE`).
+- **Drafts** (`/drafts`) — save unfinished posts privately and publish later.
+- **Likes** — one per browser on post pages, no account needed.
+- **RSS** — `/feed.xml`, plus one feed per category and series.
 - **Geeks** (`/geeks/{user}`) — per-user profile: avatar, bio, posts.
 - **Categories** — admin-curated; chips link to `/categories/{slug}`.
 - **Tags** — freeform, lowercased. `/tags` filters by selected tags (shareable URL).
@@ -79,7 +82,14 @@ docker run --rm -v "$PWD/src":/app -w /app node:24-alpine sh -c "npm run build" 
 ```bash
 docker compose up -d
 docker compose exec app php artisan test
+docker run --rm -v "$PWD/src":/app -w /app node:24-alpine sh -c "npm ci && npm test"   # JavaScript tests
 docker compose exec app php artisan queue:work     # subscription emails
 ```
 
 Tests use in-memory sqlite; overrides in `src/.env.testing`.
+
+Run CI's lint, audit and test checks locally with `scripts/check.sh` (`--fix` corrects code style). To run them before every push, enable the hook once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```

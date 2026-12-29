@@ -31,6 +31,9 @@ RUN { \
         echo 'memory_limit = 256M'; \
     } > /usr/local/etc/php/conf.d/uploads.ini
 
+# Don't advertise the PHP version in an X-Powered-By header.
+RUN echo 'expose_php = Off' > /usr/local/etc/php/conf.d/security.ini
+
 WORKDIR /var/www/html
 
 COPY src/ ./

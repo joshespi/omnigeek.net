@@ -6,6 +6,7 @@ use App\Enums\Feed;
 use App\Livewire\Concerns\HandlesPostModeration;
 use App\Models\Post;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\RedirectResponse;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -20,11 +21,35 @@ class ShowPost extends Component
         // 404 (not 403) so a scheduled post's existence isn't revealed before it's live.
         abort_unless($post->canView(auth()->user()), 404);
 
+        $this->redirectToCurrentUrl($post);
+
         $this->post = $post->load('user', 'categories', 'tags', 'media', 'series', 'edits');
 
         if ($post->isPublished() && ! $this->isCrawler()) {
             $post->recordView();
         }
+    }
+
+    // Old, mistyped or pre-retitle links go to the post's current URL. Only called from
+    // mount(), so retitling an open page never redirects a Livewire update.
+    protected function redirectToCurrentUrl(Post $post): void
+    {
+        $route = request()->route();
+
+        if (! $route?->named('posts.show') || $route->originalParameter('post') === (string) $post->getRouteKey()) {
+            return;
+        }
+
+        $query = request()->getQueryString();
+
+        // no-cache: browsers keep a bare 301 indefinitely, so a title changed and then
+        // changed back would leave them bouncing between two cached redirects.
+        // Built directly because Livewire swaps out redirect() while a component mounts.
+        abort(new RedirectResponse(
+            route('posts.show', $post).($query === null ? '' : '?'.$query),
+            301,
+            ['Cache-Control' => 'no-cache, private'],
+        ));
     }
 
     // The inline editor logged a new changelog entry; reload so the badge and list update.

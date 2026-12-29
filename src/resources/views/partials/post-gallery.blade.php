@@ -9,6 +9,13 @@
         'h-full object-cover' => ! $single,
         'max-h-[85vh] object-contain' => $single,
     ];
+    // Drawn widths: 768px on the post page, up to 822px on a meme card. Two-up tiles crop
+    // to a square, so a 3:2 photo has to be 1.5 times as wide as its tile to fill it.
+    $sizes = fn (bool $wide) => match (true) {
+        $single => '(min-width: 864px) 822px, calc(100vw - 32px)',
+        $wide => '(min-width: 864px) 1233px, calc(150vw - 48px)',
+        default => '(min-width: 864px) 617px, calc(75vw - 24px)',
+    };
 @endphp
 
 <x-media-viewer :items="$items" :alts="$alts" :post="$post" class="mt-2">
@@ -23,13 +30,14 @@
             @php
                 $remaining = $loop->last ? $count - $loop->count : 0;
                 $eager = $priority && $loop->first;
+                $wide = $count === 3 && $index === 2;
             @endphp
             <button
                 type="button"
                 wire:ignore
                 @class([
                     'relative overflow-hidden bg-editorial-elevated focus-visible:outline-offset-[-4px]',
-                    'col-span-2' => $count === 3 && $index === 2,
+                    'col-span-2' => $wide,
                     'aspect-square' => ! $single,
                 ])
                 x-on:click="show({{ $index }})"
@@ -39,8 +47,8 @@
                     <video src="{{ $item->url() }}" @class($mediaClasses) muted preload="metadata"></video>
                     <x-play-icon />
                 @else
-                    <img src="{{ $item->url() }}" alt="{{ $alts[$index] }}" loading="{{ $eager ? 'eager' : 'lazy' }}"
-                        @if ($eager) fetchpriority="high" @endif
+                    <x-responsive-image :src="$item->url()" :srcset="$item->fullSrcset()" :sizes="$sizes($wide)" :alt="$alts[$index]"
+                        :loading="$eager ? 'eager' : 'lazy'" :fetchpriority="$eager ? 'high' : null"
                         @class($mediaClasses) />
                 @endif
 

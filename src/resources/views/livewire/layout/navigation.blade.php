@@ -11,7 +11,7 @@ new class extends Component
      */
     public function logout(Logout $logout): void
     {
-        $logout();
+        $logout($this);
 
         $this->redirect('/', navigate: true);
     }
@@ -86,6 +86,7 @@ new class extends Component
                                 x-text="name" x-on:profile-updated.window="name = $event.detail.name">{{ auth()->user()->name }}</span>
                         </x-slot>
                         <x-nav-link :href="route('profile')" :active="request()->routeIs('profile')" wire:navigate>Profile</x-nav-link>
+                        <x-nav-link :href="route('drafts.index')" :active="request()->routeIs('drafts.index')" wire:navigate>My drafts</x-nav-link>
                         @can('admin')
                             <x-nav-link :href="route('admin.home')" :active="request()->routeIs('admin.home')" wire:navigate>Admin</x-nav-link>
                         @endcan

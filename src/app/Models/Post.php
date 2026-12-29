@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 #[ObservedBy(PostObserver::class)]
 class Post extends Model
@@ -24,12 +25,15 @@ class Post extends Model
 
     public const EXCERPT_LENGTH = 600;
 
+    private const URL_SLUG_LENGTH = 80;
+
+    // is_draft is left out on purpose: only PostForm's save and publish actions set it.
     protected $fillable = ['user_id', 'title', 'body', 'youtube_id', 'published_at', 'feed', 'nsfw', 'series_id', 'series_part'];
 
-    protected $casts = ['view_count' => 'integer', 'published_at' => 'datetime', 'feed' => Feed::class, 'nsfw' => 'boolean', 'series_part' => 'integer'];
+    protected $casts = ['view_count' => 'integer', 'published_at' => 'datetime', 'announced_at' => 'datetime', 'feed' => Feed::class, 'nsfw' => 'boolean', 'is_draft' => 'boolean', 'series_part' => 'integer'];
 
     // Mirror the DB defaults so a freshly created model reports them without a refresh.
-    protected $attributes = ['feed' => Feed::Main->value, 'nsfw' => false];
+    protected $attributes = ['feed' => Feed::Main->value, 'nsfw' => false, 'is_draft' => false];
 
     // plainBody() memo: [source body, plain text]. Keyed on the body so an edit
     // within the same request can't return stale text.
@@ -41,8 +45,8 @@ class Post extends Model
         // overrides this (see resolveRouteBinding) so shared meme URLs still work.
         static::addGlobalScope(new MainFeedScope);
 
-        // Delete children in PHP (not via DB FK cascade) so PostMedia::deleting
-        // fires for each and removes its stored file. Covers user-cascade deletes too.
+        // Delete children in PHP (not via DB FK cascade) so PostMedia's model
+        // events fire for each and remove its stored files. Covers user-cascade deletes too.
         static::deleting(fn (Post $post) => $post->media->each->delete());
 
         // Feed-dependent invariants, enforced on every write path (not just the compose
@@ -69,10 +73,35 @@ class Post extends Model
         });
     }
 
+    // All or nothing: the deleting hook above removes the media rows before the post's own row.
+    public function delete()
+    {
+        return DB::transaction(fn () => parent::delete());
+    }
+
+    // "12-my-title", for URLs only: use getKey() wherever the bare id is needed. Just the
+    // id when the title is empty, has nothing sluggable (emoji), or wasn't selected.
+    public function getRouteKey()
+    {
+        $slug = rtrim(substr(Str::slug($this->attributes['title'] ?? ''), 0, self::URL_SLUG_LENGTH), '-');
+
+        return $slug === '' ? $this->getKey() : $this->getKey().'-'.$slug;
+    }
+
     // Route + Livewire model binding resolve a specific post by key — never hide
-    // a meme there, or shared meme URLs and meme deletion would 404.
+    // a meme there, or shared meme URLs and meme deletion would 404. Only the leading
+    // number counts, so links survive a retitle; ShowPost redirects to the current URL.
     public function resolveRouteBinding($value, $field = null)
     {
+        if ($field === null) {
+            if (! is_scalar($value) || ! preg_match('/^(\d+)(-.*)?$/D', (string) $value, $m)) {
+                return null;
+            }
+
+            // An oversized number saturates at PHP_INT_MAX, which matches no post.
+            $value = (int) $m[1];
+        }
+
         return $this->resolveRouteBindingQuery($this, $value, $field)
             ->withoutGlobalScope(MainFeedScope::class)
             ->first();
@@ -133,7 +162,7 @@ class Post extends Model
 
     public function scopePublished(Builder $query): Builder
     {
-        return $query->where(function (Builder $q) {
+        return $query->where($this->qualifyColumn('is_draft'), false)->where(function (Builder $q) {
             $q->whereNull('published_at')->orWhere('published_at', '<=', now());
         });
     }
@@ -233,7 +262,7 @@ class Post extends Model
 
     public function isPublished(): bool
     {
-        return $this->published_at === null || $this->published_at->lte(now());
+        return ! $this->is_draft && ($this->published_at === null || $this->published_at->lte(now()));
     }
 
     // What search engines may index: live and not click-through-gated. Shared by the
@@ -255,7 +284,7 @@ class Post extends Model
         static::anyFeed()->whereKey($this->getKey())->toBase()->increment('view_count');
     }
 
-    // Scheduled posts are visible only to whoever could edit or moderate them.
+    // Drafts and scheduled posts are visible only to whoever could edit or moderate them.
     public function canView(?User $user): bool
     {
         return $this->isPublished() || $this->canDelete($user);

@@ -7,6 +7,11 @@
     $remaining = $count - 1;
     // Covers crop to landscape; anchor to the top so poster titles and faces survive.
     $mediaClasses = 'absolute inset-0 h-full w-full object-cover object-[50%_8%]';
+    // Drawn widths from .site-container and .editorial-grid. Only the featured card has
+    // $priority: it spans the grid, then sits beside its text from md, at least 21rem high.
+    $sizes = $priority
+        ? '(min-width: 1280px) 730px, (min-width: 768px) max(600px, calc((100vw - 48px) * 0.6)), calc(100vw - 32px)'
+        : null;
 @endphp
 
 {{-- The first item only, plus a "+N" badge; clicking opens the full set in the lightbox. --}}
@@ -23,9 +28,9 @@
             <video src="{{ $item->url() }}" class="{{ $mediaClasses }}" muted preload="{{ $priority ? 'metadata' : 'none' }}"></video>
             <x-play-icon />
         @else
-            <img src="{{ $item->url() }}" alt="{{ $alts[0] }}" loading="{{ $priority ? 'eager' : 'lazy' }}"
-                @if ($priority) fetchpriority="high" @endif
-                class="{{ $mediaClasses }}" />
+            <x-responsive-image :src="$item->url()" :srcset="$item->cardSrcset()" :sizes="$sizes" :alt="$alts[0]"
+                :loading="$priority ? 'eager' : 'lazy'" :fetchpriority="$priority ? 'high' : null"
+                :class="$mediaClasses" />
         @endif
 
         @if ($remaining > 0)

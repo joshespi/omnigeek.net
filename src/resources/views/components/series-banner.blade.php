@@ -4,7 +4,7 @@
 <a href="{{ route('series.show', $series) }}" wire:navigate
     {{ $attributes->class('group flex items-center gap-4') }}>
     @if ($series->cover_path)
-        <img src="{{ $series->coverUrl() }}" alt="" class="h-14 w-24 shrink-0 rounded object-cover object-top sm:h-16 sm:w-28">
+        <img src="{{ $series->thumbUrl() }}" alt="" class="h-14 w-24 shrink-0 rounded object-cover object-top sm:h-16 sm:w-28">
     @else
         <x-series-icon class="h-8 w-8 shrink-0 text-editorial-accent" />
     @endif

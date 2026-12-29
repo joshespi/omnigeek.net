@@ -25,7 +25,7 @@
                 <x-input-error :messages="$errors->get('logo')" class="mt-1" />
                 <div wire:loading wire:target="logo" class="text-xs text-editorial-muted mt-1">Uploading…</div>
             </div>
-            @if ($logo)
+            @if ($logo && $logo->isPreviewable())
                 <img src="{{ $logo->temporaryUrl() }}" alt="Preview" class="h-12 object-contain rounded" />
             @endif
             <x-primary-button>Save logo</x-primary-button>
@@ -36,7 +36,7 @@
     {{-- Digest cadence --}}
     <div class="bg-editorial-surface shadow-sm rounded-lg p-6 mb-6">
         <h2 class="font-medium text-editorial-heading mb-1">Digest cadence</h2>
-        <p class="text-sm text-editorial-muted mb-4">How often weekly-digest subscribers get an email. Takes effect on the next scheduler run.</p>
+        <p class="text-sm text-editorial-muted mb-4">How often weekly-digest subscribers get an email. Takes effect on the next scheduler run. Times are {{ \App\Support\SiteTime::zone() }}.</p>
 
         <form wire:submit="saveDigestCadence" class="space-y-3">
             <div class="flex gap-4 text-sm">
@@ -76,7 +76,7 @@
                 <x-input-error :messages="$errors->get('ogImage')" class="mt-1" />
                 <div wire:loading wire:target="ogImage" class="text-xs text-editorial-muted mt-1">Uploading…</div>
             </div>
-            @if ($ogImage)
+            @if ($ogImage && $ogImage->isPreviewable())
                 <img src="{{ $ogImage->temporaryUrl() }}" alt="Preview" class="max-h-32 rounded object-cover" />
             @endif
             <x-primary-button>Save OG image</x-primary-button>

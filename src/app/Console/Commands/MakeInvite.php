@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Invite;
+use App\Support\SiteTime;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -25,7 +26,7 @@ class MakeInvite extends Command
         $this->info('Invite created.');
         $this->line('  Link:    '.$url);
         $this->line('  Email:   '.($invite->email ?: 'any'));
-        $this->line('  Expires: '.($invite->expires_at?->toDayDateTimeString() ?: 'never'));
+        $this->line('  Expires: '.($invite->expires_at ? SiteTime::local($invite->expires_at)->toDayDateTimeString().' '.SiteTime::zone() : 'never'));
 
         return self::SUCCESS;
     }

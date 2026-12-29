@@ -39,6 +39,11 @@ class PostFactory extends Factory
         return $this->memes()->state(['nsfw' => true]);
     }
 
+    public function draft(): static
+    {
+        return $this->state(['is_draft' => true]);
+    }
+
     public function inSeries(Series $series, ?int $part = null): static
     {
         return $this->state(['series_id' => $series->id, 'series_part' => $part]);

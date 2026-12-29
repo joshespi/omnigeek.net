@@ -8,10 +8,13 @@ use App\Models\Post;
 use App\Models\Series;
 use App\Models\Tag;
 use App\Support\PostMediaHandler;
-use Carbon\Carbon;
+use App\Support\SiteTime;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Validate;
 use Livewire\Form;
+use Throwable;
 
 class PostForm extends Form
 {
@@ -39,6 +42,9 @@ class PostForm extends Form
     #[Validate('nullable|date')]
     public string $publishedAt = '';
 
+    // The date field as it was when the form opened, to tell whether the author changed it.
+    public string $loadedPublishedAt = '';
+
     // Public changelog line. Blank on an existing post = a silent fix, nothing shown to readers.
     #[Validate('nullable|string|max:255')]
     public string $editNote = '';
@@ -60,14 +66,26 @@ class PostForm extends Form
         $this->tags = $post->tags->pluck('name')->implode(' ');
         $this->series = $post->series?->name ?? '';
         $this->seriesPart = $post->series_part;
-        $this->publishedAt = $post->published_at ? $post->published_at->format('Y-m-d\TH:i') : '';
+        $this->publishedAt = $this->loadedPublishedAt = SiteTime::toField($post->published_at);
         $this->toMemes = $post->feed === Feed::Memes;
         $this->nsfw = $post->nsfw;
     }
 
-    public function save(?Post $post = null, array $media = []): Post
+    // $draft comes from the action the author chose, never from a client-writable field:
+    // true saves a draft, false publishes, null keeps an existing post as it is.
+    public function save(?Post $post = null, array $media = [], ?bool $draft = null): Post
     {
         $this->validate();
+
+        $wasDraft = $post !== null && $post->is_draft;
+        $isDraft = $draft ?? $wasDraft;
+
+        // A stale tab can still offer "Save draft" or "Publish" after the post went out.
+        if ($draft !== null && $post && ! $wasDraft) {
+            throw ValidationException::withMessages([
+                'form.body' => __('This post is already published. Reload the page to edit it.'),
+            ]);
+        }
 
         $youtubeId = Post::parseYoutubeId($this->youtube);
 
@@ -79,12 +97,45 @@ class PostForm extends Form
 
         $hasExistingMedia = $post && $post->media()->exists();
 
-        if (trim($this->body) === '' && empty($media) && ! $hasExistingMedia && ! $youtubeId) {
+        // A title alone is enough to start a draft, not to publish.
+        $hasDraftTitle = $isDraft && trim($this->title) !== '';
+
+        if (trim($this->body) === '' && empty($media) && ! $hasExistingMedia && ! $youtubeId && ! $hasDraftTitle) {
             throw ValidationException::withMessages([
-                'form.body' => __('Write something, add media, or paste a YouTube link.'),
+                'form.body' => $isDraft
+                    ? __('Add a title, write something, add media, or paste a YouTube link.')
+                    : __('Write something, add media, or paste a YouTube link.'),
             ]);
         }
 
+        // Before the transaction: encoding is slow, and the open transaction holds row locks.
+        $storedMedia = PostMediaHandler::storeAll($media);
+
+        $committed = false;
+
+        try {
+            // posts:announce must not see a live post before its categories and tags, which
+            // subscriber filters match, are saved.
+            return DB::transaction(function () use ($post, $storedMedia, $youtubeId, $wasDraft, $isDraft, &$committed) {
+                DB::afterCommit(function () use (&$committed) {
+                    $committed = true;
+                });
+
+                return $this->persist($post, $storedMedia, $youtubeId, $wasDraft, $isDraft);
+            });
+        } catch (Throwable $e) {
+            // Work queued for after the commit can fail too, when the post already uses the files.
+            if (! $committed) {
+                PostMediaHandler::discard($storedMedia);
+            }
+
+            throw $e;
+        }
+    }
+
+    /** @param  list<array{path: string, type: string}>  $storedMedia */
+    private function persist(?Post $post, array $storedMedia, ?string $youtubeId, bool $wasDraft, bool $isDraft): Post
+    {
         // Series group main-feed reads, not memes — resolve only when staying on the main feed.
         $series = (! $this->toMemes && trim($this->series) !== '')
             ? Series::firstByName($this->series)
@@ -94,7 +145,7 @@ class PostForm extends Form
             'title' => trim($this->title) ?: null,
             'body' => trim($this->body) ?: null,
             'youtube_id' => $youtubeId,
-            'published_at' => $this->publishedAt ? Carbon::parse($this->publishedAt) : null,
+            'published_at' => $this->publishDate($post, $isDraft),
             'feed' => $this->toMemes ? Feed::Memes : Feed::Main,
             // NSFW only applies to memes — a main-feed post is never marked NSFW.
             'nsfw' => $this->toMemes && $this->nsfw,
@@ -104,17 +155,29 @@ class PostForm extends Form
 
         $isNew = ! $post;
 
-        $post = $post
-            ? tap($post)->update($attributes)
-            : auth()->user()->posts()->create($attributes);
+        $post ??= auth()->user()->posts()->make();
+        $post->fill($attributes);
+        $post->is_draft = $isDraft;
 
-        PostMediaHandler::attachMany($post, $media);
+        // My drafts lists the last changed first, and tags or categories alone don't touch the row.
+        if ($isDraft) {
+            $post->updated_at = now();
+        }
+
+        $post->save();
+
+        PostMediaHandler::attachStored($post, $storedMedia);
 
         $post->categories()->sync($this->selectedCategories);
         $post->tags()->sync(Tag::fromText($this->tags)->pluck('id'));
 
         if ($isNew) {
-            ActivityLog::record('post.create', 'post', $post->id, $post->preview(80), ['feed' => $post->feed->value]);
+            ActivityLog::record($isDraft ? 'post.draft' : 'post.create', 'post', $post->id, $post->preview(80), ['feed' => $post->feed->value]);
+        } elseif ($wasDraft) {
+            // No public changelog for a draft: readers never saw the earlier text.
+            if (! $isDraft) {
+                ActivityLog::record('post.publish', 'post', $post->id, $post->preview(80), ['feed' => $post->feed->value]);
+            }
         } elseif (($note = trim($this->editNote)) !== '') {
             $post->edits()->create(['note' => $note, 'edited_at' => now()]);
             ActivityLog::record('post.edit', 'post', $post->id, $post->preview(80), ['note' => $note]);
@@ -123,5 +186,30 @@ class PostForm extends Form
         $this->editNote = '';
 
         return $post->refresh();
+    }
+
+    private function publishDate(?Post $post, bool $isDraft): ?Carbon
+    {
+        $date = $this->chosenDate($post);
+
+        // Feeds would otherwise sort an undated post by the day it was first written. A live
+        // post keeps the date it has; a draft or scheduled post goes out now.
+        if ($date === null && $post && ! $isDraft) {
+            return $post->isPublished() ? $post->published_at : now();
+        }
+
+        return $date;
+    }
+
+    private function chosenDate(?Post $post): ?Carbon
+    {
+        // An untouched field keeps the stored moment: the field has no seconds, and an hour
+        // repeated when clocks go back would otherwise come back as the earlier one. Compared
+        // with the value loaded, because a draft may have been published since.
+        if ($post && $this->publishedAt === $this->loadedPublishedAt) {
+            return $post->published_at;
+        }
+
+        return $this->publishedAt ? SiteTime::fromField($this->publishedAt) : null;
     }
 }

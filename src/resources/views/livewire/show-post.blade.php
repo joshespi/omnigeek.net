@@ -78,7 +78,7 @@
                 <ul>
                     @foreach ($post->edits as $edit)
                         <li>
-                            <time datetime="{{ $edit->edited_at->toAtomString() }}">{{ $edit->edited_at->format('M j, Y') }}</time>
+                            <x-site-date :date="$edit->edited_at" />
                             <span>{{ $edit->note }}</span>
                         </li>
                     @endforeach
@@ -103,7 +103,12 @@
                 <p class="mt-3 text-sm text-editorial-muted">{{ number_format($post->view_count) }} {{ Str::plural('view', $post->view_count) }}</p>
             @endif
 
-            @include('partials.post-share', ['post' => $post])
+            @if ($post->isPublished())
+                <livewire:like-button :post="$post" :key="'like-'.$post->id" />
+
+                {{-- Before it is live, the link is a 404 for anyone it would be shared with. --}}
+                @include('partials.post-share', ['post' => $post])
+            @endif
 
             <p class="mt-4 text-sm text-editorial-muted">
                 Appear in this post and would rather not?

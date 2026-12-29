@@ -1,5 +1,6 @@
 <?php
 
+use App\Rules\UploadedImage;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
@@ -13,7 +14,7 @@ new class extends Component
     public function updateAvatar(): void
     {
         $this->validate([
-            'avatar' => ['required', 'image', 'max:5120'],
+            'avatar' => ['required', 'bail', 'image', 'max:5120', UploadedImage::Processable],
         ]);
 
         Auth::user()->setAvatar($this->avatar);
@@ -38,7 +39,7 @@ new class extends Component
 
     <form wire:submit="updateAvatar" class="mt-6 space-y-6">
         <div class="flex items-center gap-4">
-            @if ($avatar && str_starts_with((string) $avatar->getMimeType(), 'image/'))
+            @if ($avatar && str_starts_with((string) $avatar->getMimeType(), 'image/') && $avatar->isPreviewable())
                 <img src="{{ $avatar->temporaryUrl() }}" class="h-16 w-16 rounded-full object-cover" alt="" />
             @elseif (auth()->user()->avatar_url)
                 <img src="{{ auth()->user()->avatar_url }}" class="h-16 w-16 rounded-full object-cover" alt="" />

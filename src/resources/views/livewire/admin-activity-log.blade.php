@@ -7,6 +7,8 @@
     @php
     $labels = [
         'post.create'        => 'Created post',
+        'post.draft'         => 'Started draft',
+        'post.publish'       => 'Published draft',
         'post.update'        => 'Edited post',
         'post.delete'        => 'Deleted post',
         'post.move'          => 'Moved post',

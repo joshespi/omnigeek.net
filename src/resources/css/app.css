@@ -161,9 +161,12 @@
         max-width: 100%;
     }
 
-    .article-prose table {
+    /* Wide tables scroll inside the body, not the page. Without normal wrapping the
+       inherited overflow-wrap squeezes columns to a letter wide instead of scrolling. */
+    .prose table {
         display: block;
         overflow-x: auto;
+        overflow-wrap: normal;
     }
 }
 

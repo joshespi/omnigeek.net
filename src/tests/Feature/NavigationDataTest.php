@@ -8,6 +8,7 @@ use App\Models\Tag;
 use App\Support\NavigationData;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class NavigationDataTest extends TestCase
@@ -22,6 +23,20 @@ class NavigationDataTest extends TestCase
         Category::create(['name' => 'Anime']);
 
         $this->assertSame(['Anime', 'Games'], NavigationData::categories()->pluck('name')->all());
+    }
+
+    public function test_a_change_flushes_only_once_committed(): void
+    {
+        NavigationData::categories();
+
+        DB::transaction(function () {
+            Category::create(['name' => 'Games']);
+
+            // Another request here would still read, and could cache, the old rows.
+            $this->assertTrue(Cache::has('nav:categories'));
+        });
+
+        $this->assertFalse(Cache::has('nav:categories'));
     }
 
     public function test_geeks_are_flushed_when_a_post_is_saved(): void
