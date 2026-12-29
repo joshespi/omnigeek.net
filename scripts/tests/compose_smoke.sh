@@ -75,6 +75,29 @@ for _ in $(seq 1 20); do
 done
 check "nginx /up" "$code" 200
 
+headers() { curl -sI --max-time 10 "http://localhost:$PORT$1" | tr -d '\r'; }
+header() { headers "$1" | grep -i "^$2:" | cut -d' ' -f2- || true; }
+
+check "page nosniff, sent once" "$(header /up X-Content-Type-Options)" "nosniff"
+check "page hides PHP version" "$(header /up X-Powered-By)" ""
+page="$(headers /up)"
+check "page Cache-Control sent once" "$(grep -ci '^Cache-Control:' <<<"$page" || true)" 1
+check "page not long-cached" "$(grep -ciE 'max-age=(2592000|31536000)' <<<"$page" || true)" 0
+asset="$(dc exec -T nginx sh -c 'ls /var/www/html/public/build/assets | head -n 1')"
+check "build asset cached" "$(header "/build/assets/$asset" Cache-Control)" "public, max-age=31536000, immutable"
+check "build asset nosniff" "$(header "/build/assets/$asset" X-Content-Type-Options)" "nosniff"
+dc exec -T app sh -c 'mkdir -p storage/app/public/uploads storage/app/public/site && touch storage/app/public/uploads/smoke.txt storage/app/public/site/smoke.txt'
+check "upload cached 30 days" "$(header /storage/uploads/smoke.txt Cache-Control)" "public, max-age=2592000"
+check "upload referrer policy" "$(header /storage/uploads/smoke.txt Referrer-Policy)" "strict-origin-when-cross-origin"
+check "site image not long-cached" "$(header /storage/site/smoke.txt Cache-Control)" ""
+missing="$(headers /storage/uploads/missing.jpg)"
+check "missing upload is 404" "$(head -n 1 <<<"$missing" | cut -d' ' -f2)" 404
+check "404 not cached" "$(grep -ci 'max-age=2592000' <<<"$missing" || true)" 0
+# A real file, so a 404 means nginx refused it rather than that it was absent.
+dc exec -T app sh -c 'echo "<?php echo 1;" > storage/app/public/uploads/smoke.php'
+php_upload="$(headers /storage/uploads/smoke.php)"
+check "uploaded PHP file is 404" "$(head -n 1 <<<"$php_upload" | cut -d' ' -f2)" 404
+
 if (( fails )); then
     dc logs --tail 50 app nginx >&2 || true
     exit 1
