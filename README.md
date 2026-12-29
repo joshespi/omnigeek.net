@@ -87,3 +87,9 @@ docker compose exec app php artisan queue:work     # subscription emails
 ```
 
 Tests use in-memory sqlite; overrides in `src/.env.testing`.
+
+Run CI's lint, audit and test checks locally with `scripts/check.sh` (`--fix` corrects code style). To run them before every push, enable the hook once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
