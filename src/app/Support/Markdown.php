@@ -3,7 +3,10 @@
 namespace App\Support;
 
 use League\CommonMark\Environment\Environment;
+use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
+use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
+use League\CommonMark\Extension\Table\TableExtension;
 use League\CommonMark\MarkdownConverter;
 
 class Markdown
@@ -24,8 +27,16 @@ class Markdown
     private static function converter(): MarkdownConverter
     {
         if (self::$converter === null) {
-            $env = new Environment(['html_input' => 'strip', 'allow_unsafe_links' => false]);
+            $env = new Environment([
+                'html_input' => 'strip',
+                'allow_unsafe_links' => false,
+                // Bare www. addresses get https rather than the library's http.
+                'autolink' => ['default_protocol' => 'https'],
+            ]);
             $env->addExtension(new CommonMarkCoreExtension);
+            $env->addExtension(new TableExtension);
+            $env->addExtension(new StrikethroughExtension);
+            $env->addExtension(new AutolinkExtension);
             self::$converter = new MarkdownConverter($env);
         }
 
